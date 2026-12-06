@@ -5,3 +5,4 @@ export * from './icons';
 export { Modal, type ModalProps } from './Modal';
 export { Panel, type PanelProps } from './Panel';
 export { Pill, type PillProps, type PillTone } from './Pill';
+export { Segmented, type SegmentedProps } from './Segmented';

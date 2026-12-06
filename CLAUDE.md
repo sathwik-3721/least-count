@@ -34,7 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 packages/engine   @least-count/engine: pure TS game engine (no dependencies)
 apps/server       @least-count/server: Node HTTP + Socket.io, runs the engine on the server
-apps/web          @least-count/web: Vite + React 19 + Tailwind v4 (Framer Motion arrives in Phase 4)
+apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motion (the `motion` package); solo play vs bots
 ```
 
 - **The engine is the single source of truth for rules.** The server, single-player mode, and bots all call the same engine. Keep game logic out of `apps/*`.
@@ -65,6 +65,27 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 (Framer Motion
 - **Component tests** render to static HTML with `react-dom/server` in a Node environment; there's no jsdom.
 - **Line endings:** `.gitattributes` forces LF. With `core.autocrlf=true`, Windows checks files out as CRLF, which fails `npm run format:check`.
 
+### Solo play (`apps/web/src/game`, `apps/web/src/screens`)
+
+- **Screens are React state, not URLs** (`App.tsx`: home → setup → play), so the browser's Back button can't drop you out of a match. Only `#/preview` has a URL.
+- **`game/solo.ts` is the pure controller.** No React, timers or `Date.now`; time comes in as a `now` argument. It holds `SoloGame`: the engine state, bot levels, the bot RNG, a move log and `turnStartedAt`.
+  - `applySoloAction` applies any action and writes plain-English log lines.
+  - `nextBotStep` returns what a bot wants to do next, or null when it's the human's move.
+  - `startNextRound` settles any bot re-entries, then deals.
+  - `finishMatchInstantly` backs the "Skip to the result" button for a human who is out.
+  - The human is always `HUMAN_ID` (`'you'`) in seat 1, and plays first.
+- **`game/useSoloGame.ts` adds the timing.** Every update goes through `update()`, which keeps a ref and the state in step, so timers always act on the latest game.
+  - Bots act one step at a time after a "thinking" delay (`botDelay`).
+  - The human's turn timer sends `TIMEOUT`. It runs for the whole turn: dropping doesn't restart it.
+  - The next-round countdown (`NEXT_ROUND_SECONDS`) pauses while the human has a re-entry choice.
+- **`game/view.ts`** holds UI helpers over a `PlayerView`: hand sorting, wild checks, the matching-drop check and same-rank multi-select.
+- **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
+- **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `Table.tsx`), with a scoreboard drawer on the right.
+- **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
+- **Tests:**
+  - `game/solo.test.ts` plays whole matches with the human seat on autopilot.
+  - `screens/table/render.test.tsx` plays a match and renders every table component at sampled steps, so a render crash in any phase fails the build.
+
 ### How the engine works (`packages/engine/src`)
 
 - **Reducer:** `applyAction(state, action)` in `LeastCountEngine.ts` returns `{ ok: true, state }` or `{ ok: false, error: { code, message } }`. It never throws for an illegal move, and it never mutates the input. `createMatch()` throws `RangeError` only for a bad setup (player count, duplicate ids, invalid config).
@@ -90,5 +111,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 (Framer Motion
 ## Status
 
 - **Phases 0–2 (scaffold, engine core, bots): done**, merged to `main`.
-- **Phase 3 (design system): done** on `feat/design-system`, not yet committed. 138 tests pass.
-- **Next: Phase 4 (solo table):** home screen, solo setup, mobile and desktop table layouts, Framer Motion, the round-end modal and the turn timer.
+- **Phase 3 (design system): done**, merged to `dev`.
+- **Phase 4 (solo table): done** on `feat/solo-table`, not yet committed. 153 tests pass. Not yet played through in a real browser.
+- **Next:** a `dev` → `main` PR for phases 3 and 4, then Phase 5 (multiplayer): Socket.io rooms, the lobby, a server-side timer and reconnects.
