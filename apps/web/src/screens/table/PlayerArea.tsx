@@ -85,7 +85,7 @@ export function PlayerArea({
   const fan = fanFor(hand.length);
 
   return (
-    <section aria-label="Your hand" className="flex flex-col items-center gap-3 px-2 pb-3">
+    <section aria-label="Your hand" className="flex flex-col items-center gap-3 px-2 pb-safe">
       <StatusLine
         view={view}
         spectating={spectating}
@@ -190,19 +190,19 @@ export function PlayerArea({
 
       {!spectating && (
         <div className="flex w-full max-w-md items-center justify-between gap-3">
-          <div className="numeric flex flex-col leading-tight">
+          <div className="numeric flex shrink-0 flex-col leading-tight whitespace-nowrap">
             <span className="text-xs text-text-muted">Your hand</span>
             <AnimatedNumber value={view.handTotal} className="text-2xl font-bold" />
             <span className="text-xs text-text-muted">
               Show at {limit === 'any' ? 'any total' : `≤ ${limit}`}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Button
               disabled={!canSelect || selected.length === 0}
               onClick={onDrop}
               icon={label.matching ? <CheckIcon /> : undefined}
-              className={`text-sm sm:text-base ${label.matching ? 'border-valid text-valid shadow-glow-valid' : ''}`}
+              className={`text-sm max-sm:px-3 sm:text-base ${label.matching ? 'border-valid text-valid shadow-glow-valid' : ''}`}
             >
               <span className="grid">
                 <AnimatePresence mode="popLayout" initial={false}>
@@ -267,7 +267,7 @@ function ShowButton({
         <HoldButton
           onConfirm={onShow}
           aria-label="Hold to call Show"
-          className="shadow-glow-primary"
+          className="shadow-glow-primary max-sm:px-4"
         >
           Hold to Show
         </HoldButton>
@@ -277,7 +277,7 @@ function ShowButton({
           size="lg"
           disabled={!canShowNow}
           onClick={onShow}
-          className={canShowNow ? 'shadow-glow-primary' : ''}
+          className={`max-sm:px-4 ${canShowNow ? 'shadow-glow-primary' : ''}`}
         >
           Show
         </Button>

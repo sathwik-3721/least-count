@@ -61,15 +61,22 @@ export function Segmented<T>({
               tabIndex={checked || (selectedIndex < 0 && i === 0) ? 0 : -1}
               disabled={disabled}
               onClick={() => onChange(option.value)}
-              className={`numeric relative min-h-11 flex-1 cursor-pointer rounded-lg px-2 text-sm font-semibold whitespace-nowrap transition-[color,background-color,transform] duration-150 ease-out enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${
-                checked ? 'text-on-primary' : 'text-text hover:bg-panel-raised'
+              className={`numeric relative min-h-11 flex-1 cursor-pointer rounded-lg px-2 text-sm font-semibold whitespace-nowrap transition-[color,background-color,transform] duration-150 ease-out enabled:active:scale-[0.97] disabled:cursor-not-allowed ${
+                // Disabled stays solid (see Button): muted text, and a grey thumb.
+                checked
+                  ? disabled
+                    ? 'text-text'
+                    : 'text-on-primary'
+                  : disabled
+                    ? 'text-text-muted'
+                    : 'text-text hover:bg-panel-raised'
               }`}
             >
               {checked && (
                 <motion.span
                   layoutId={thumbId}
                   aria-hidden
-                  className="absolute inset-0 rounded-lg bg-primary"
+                  className={`absolute inset-0 rounded-lg ${disabled ? 'bg-panel-border' : 'bg-primary'}`}
                   transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
                 />
               )}

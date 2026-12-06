@@ -28,7 +28,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
     setConfig((c) => ({ ...c, [key]: value }));
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-3xl sm:text-4xl">Play vs bots</h1>
         <Button variant="ghost" onClick={onBack}>
@@ -92,7 +92,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
                       aria-label={`Remove ${BOT_NAMES[i]}`}
                       disabled={bots.length <= 1}
                       onClick={() => setBots((b) => b.filter((_, j) => j !== i))}
-                      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-panel-raised hover:text-text enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
+                      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted transition-[transform,background-color,color] duration-150 ease-out enabled:hover:bg-panel-raised enabled:hover:text-text enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:text-panel-border"
                     >
                       <CloseIcon />
                     </button>
@@ -139,9 +139,12 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
           />
         </Panel>
 
-        <Button type="submit" variant="primary" size="lg" className="sticky bottom-4 shadow-2xl">
-          Deal
-        </Button>
+        {/* A solid bar, so the form scrolls under it instead of showing through. */}
+        <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-linear-to-t from-bg from-60% to-transparent px-4 pt-6 pb-safe">
+          <Button type="submit" variant="primary" size="lg" className="w-full shadow-2xl">
+            Deal
+          </Button>
+        </div>
       </form>
     </main>
   );

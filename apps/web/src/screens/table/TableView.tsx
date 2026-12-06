@@ -106,8 +106,10 @@ export function TableView(props: TableViewProps) {
   if (view.phase === 'MATCH_END' && showFinal) return <>{props.matchEnd}</>;
 
   const opponents = opponentsInSeatOrder(view);
-  // Phones: one row for up to 4 opponents, then a second row.
+  // Phones: one row for up to 4 opponents, then a second row. Under 380 px, 5 or more go in
+  // rows of 3, so each seat keeps room for its name.
   const mobileColumns = Math.min(opponents.length, 4);
+  const narrowColumns = opponents.length >= 5 ? 3 : mobileColumns;
   const seat = (p: (typeof opponents)[number], className?: string) => (
     <Seat
       player={p}
@@ -132,7 +134,7 @@ export function TableView(props: TableViewProps) {
   return (
     <div className="flex h-dvh overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 px-3 pt-2">
+        <header className="flex items-center justify-between gap-2 px-3 pt-safe">
           <Button variant="ghost" onClick={() => setLeaveOpen(true)}>
             Leave
           </Button>
@@ -168,8 +170,8 @@ export function TableView(props: TableViewProps) {
 
         <div className="relative flex min-h-0 flex-1 flex-col md:block">
           <div
-            className="mx-auto grid w-full justify-center gap-1.5 px-2 pt-3 md:hidden"
-            style={{ gridTemplateColumns: `repeat(${mobileColumns}, minmax(0, 7.5rem))` }}
+            className="mx-auto grid w-full grid-cols-[repeat(var(--cols),minmax(0,7.5rem))] justify-center gap-1.5 px-2 pt-3 max-[379px]:grid-cols-[repeat(var(--cols-narrow),minmax(0,7.5rem))] md:hidden"
+            style={{ '--cols': mobileColumns, '--cols-narrow': narrowColumns } as CSSProperties}
           >
             {opponents.map((p) => (
               <div key={p.id}>{seat(p, 'w-full')}</div>

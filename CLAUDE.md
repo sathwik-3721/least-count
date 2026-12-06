@@ -8,11 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Git workflow
 
-- PRs go **feat → dev → main**. Phases 0–2 were built on `dev` and merged to `main`.
-  - From Phase 3 on, each phase gets its own branch (`feat/<phase>`, e.g. `feat/design-system`), created from an up-to-date `dev` (`git fetch`, then `git checkout -b feat/<phase> origin/dev`). Its PR targets `dev`.
-  - After every two feat PRs land in `dev`, one PR merges `dev` into `main`: phases 3 and 4, then 5 and 6. Phase 7 (deploy) gets its own.
+- PRs go **straight to `main`** (since December 2026; `dev` is retired). Each change gets its own branch, `feat/<name>` or `fix/<name>`, created from an up-to-date `main` (`git fetch`, then `git checkout -b fix/<name> origin/main`). Merging to `main` deploys (see Deploy).
 - **Claude may only check out and create branches.** Never run `git add`, `git commit`, or `git push`; the user does those.
-- At the end of every phase, update this file (commands, architecture, status), then stop and wait for the user before starting the next phase.
+- At the end of every change, update this file (commands, architecture, status), then stop and wait for the user.
 
 ## Commands (run from the repo root; Node ≥ 20, npm workspaces)
 
@@ -63,6 +61,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - `<Card>` is a 100×140 SVG and purely visual; wrap it in a button to make it pickable.
     - Suits are SVG paths, not ♠♥♦♣ characters, which iOS renders as emoji.
     - Props: `faceDown`, `wild` (lavender glow and star badge), `selected`, `fourColor`, `size`.
+  - Disabled controls are drawn with solid, muted colors (`panel-raised` / `text-muted`), never `opacity`, so nothing behind a sticky button shows through it.
   - Colors never carry meaning alone: danger, joker and turn states always come with an icon or label (plan.md §5).
   - `Modal` uses the native `<dialog>` and is controlled by its `open` prop.
   - Helpers that aren't components go in separate files (`cardText.ts`), or ESLint's react-refresh rule warns.
@@ -70,6 +69,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Easing tokens in `@theme`: `--ease-out` (entering, press feedback), `--ease-in-out` (moving on screen), `--ease-drawer`. The same curves and springs for Motion are in `ui/motion.ts` (`EASE_OUT`, `SPRING_UI`, `SPRING_SOFT`), along with `tilt()` (a stable per-card angle) and `fractionLeft()` (for timer rings and bars).
   - Every pressable thing scales to 0.97 on `:active`. Animate only `transform` and `opacity`, keep UI motion under 300 ms, and make exits faster than entrances.
   - `Modal` animates in CSS (`dialog.modal` in `index.css`, with `@starting-style`). `felt` is the cloth; add `felt-rail` for the table's padded edge.
+  - Phones: `html, body` clip horizontal overflow, and `pt-safe` / `pb-safe` / `py-safe` (in `index.css`) pad for notches and home bars (`viewport-fit=cover`). Sticky bottom actions (setup, lobby) sit in a solid bar that fades up from `bg`, so content scrolls under them. Check phone layouts at 360 px: headless Chrome's `--window-size` can't go below ~500 px, so emulate the device through DevTools (`Emulation.setDeviceMetricsOverride`).
   - Scrollbars are themed globally in `index.css` (thin, `panel-border`, brighter on hover). `scroll-fade` fades a list's last line to hint there's more.
   - Reduced motion: the CSS rule stops keyframe loops but keeps short transitions. `Confetti` and `ShowReveal` skip themselves, and `AnimatedNumber` jumps straight to its value.
   - More components in `ui/`: `HoldButton` (press-and-hold; keyboard hold works, and assistive tech gets a two-step confirm), `AnimatedNumber`, `TimerRing`, `Spinner`, `ThinkingDots`, `Confetti`.
@@ -163,7 +163,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Every level has a **stall breaker** (`STALL_TURNS`): after 30 turns per player in one round, the bot calls Show whenever allowed and always draws from the closed pile. Without it, two careful bots can trade the same low cards forever.
   - If you change bot logic, rerun `npm run sim` and check the win-rate table still ranks Hard > Medium > Easy.
 - **Simulation:** `runBotMatch()` (`simulation.ts`) plays a whole bot-only match the same way the server will, and is deterministic for a seed. Bots get their own RNG stream (seed ^ constant), so their decisions never change how cards are dealt.
-- **Host settings:** `RuleConfig.ts` lists them, with `RULE_OPTIONS` (the allowed values, for UI selectors), `DEFAULT_RULES` and `resolveRuleConfig()` (validates untrusted input).
+- **Host settings:** `RuleConfig.ts` lists them (Show limit: ≤ 3, ≤ 5 (default), ≤ 7, ≤ 10 or any), with `RULE_OPTIONS` (the allowed values, for UI selectors), `DEFAULT_RULES` and `resolveRuleConfig()` (validates untrusted input).
 - **Tests:** they sit next to the code.
   - `testing.ts` (not exported from the package) builds exact mid-round states from card labels, e.g. `scenario({ hands: { a: ['4S', 'KH'], b: ['JK'] }, known: { b: ['JK'] } })`. It also holds `findViolation()` (the invariant checker), `randomConfig()` and `randomTable()`.
   - `invariants.test.ts` plays random legal moves; `simulation.test.ts` plays 150 bot-only tables. Both check after every action that no card is lost or duplicated, and that a seed replays identically.
@@ -176,5 +176,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Phase 5 (multiplayer): done**, merged to `dev`.
 - **Phase 6 (UI polish and game feel): done**, merged to `main` (plus a follow-up fix: House rules always visible, themed scrollbars, seat placement).
 - **Phase 7 (deploy): done**, merged to `main`. It first shipped as two hosts (Cloudflare Pages + Render with a deploy script).
-- **Fix: one Render service** on `fix/render-deployment` (PR straight to `main`), not yet committed. The server also serves `apps/web/dist`, Render auto-deploys `main`, and the Cloudflare pieces are gone (`scripts/deploy.sh`, `.env.deploy.example`, `_headers`). 199 tests pass, including the new static-serving tests.
-- **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. Sync `dev` from `main`.
+- **Fix: one Render service** (`fix/render-deployment`), merged to `main`. The server also serves `apps/web/dist`, Render auto-deploys `main`, and the Cloudflare pieces are gone (`scripts/deploy.sh`, `.env.deploy.example`, `_headers`). 199 tests pass, including the new static-serving tests.
+- **Fix: mobile polish** on `fix/mobile-polish` (PR to `main`), not yet committed: the Home fan fits a 360 px phone, safe-area padding, solid disabled buttons and sticky bars, tighter table piles, seats and buttons on phones, and a ≤ 3 Show limit.
+- **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

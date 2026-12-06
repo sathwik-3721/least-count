@@ -55,7 +55,7 @@ export function OnlineEntry({
   const codeReady = code.length === ROOM_CODE_LENGTH;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 py-6 sm:py-10">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-10">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-3xl sm:text-4xl">Play with friends</h1>
         <Button variant="ghost" onClick={onBack}>

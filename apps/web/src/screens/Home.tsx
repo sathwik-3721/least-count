@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { buildDeck } from '@least-count/engine';
 import type { SoloSetup } from '../game/solo';
@@ -62,18 +62,18 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
   });
 
   return (
-    <main className="felt flex min-h-dvh flex-col items-center justify-center gap-10 px-6 py-12 text-center">
+    <main className="felt flex min-h-dvh flex-col items-center justify-center gap-10 px-6 py-safe text-center">
       <motion.div
-        className="flex h-36 items-end justify-center"
+        className="flex h-28 max-w-full items-end justify-center sm:h-36"
         style={{ rotate: tilt.rotate, x: tilt.x }}
         aria-hidden
       >
         {FAN.map((card, i) => {
-          const rest = { y: Math.abs(i - 2) * 8, rotate: (i - 2) * 12 };
+          const rest = { y: Math.abs(i - 2) * 8 };
           return (
             <motion.div
               key={card.id}
-              initial={{ opacity: 0, y: 40, rotate: 0 }}
+              initial={{ opacity: 0, y: 40 }}
               animate={{ opacity: 1, ...rest }}
               whileHover={{
                 y: rest.y - 14,
@@ -85,9 +85,21 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
                 duration: 0.6,
                 bounce: 0.15,
               }}
-              className="-mx-3 origin-bottom"
+              className="-mx-3"
             >
-              <Card card={card} wild={card.kind === 'joker'} size="lg" />
+              {/* The spread is CSS, so phones get smaller cards and a tighter fan (no JS
+                  breakpoint): about 260 px wide there, against ~420 px from `sm`. */}
+              <div
+                className="origin-bottom rotate-[calc(var(--i)*8deg)] sm:rotate-[calc(var(--i)*12deg)]"
+                style={{ '--i': i - 2 } as CSSProperties}
+              >
+                <Card
+                  card={card}
+                  wild={card.kind === 'joker'}
+                  size="fluid"
+                  className="w-18 sm:w-24"
+                />
+              </div>
             </motion.div>
           );
         })}
@@ -96,7 +108,7 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
       <motion.div className="flex max-w-md flex-col gap-3" {...enter(0.3)}>
         <h1 className="text-5xl sm:text-6xl">Least Count</h1>
         <p className="text-lg text-text-muted">
-          The card game. Get your in hand score as low as you can, then call Show.
+          Get your hand total as low as you can, then call Show.
         </p>
       </motion.div>
 
