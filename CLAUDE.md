@@ -30,7 +30,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Bot simulation (1,000 random tables + win-rate table, ~1 min) | `npm run sim -w @least-count/engine [matches]` |
 | Networked smoke test: 3 players and a bot play a full match against a running server (~3 min) | `npm run dev`, then `npm run smoke -w @least-count/server [url]` (default `http://localhost:5173`) |
 | Open the dev site to phones on your network | `npm run dev -w @least-count/web -- --host` (Socket.io is proxied, so only port 5173 is needed) |
-| Deploy (server to Render, then web to Cloudflare Pages) | `npm run deploy -- [all\|server\|web] [--skip-checks] [--smoke] [--force]`; needs `.env.deploy` (see Deploy below) |
+| Production build, locally (one server on :3002 serving the web app too) | `npm run build -w @least-count/web -w @least-count/server`, then `PORT=3002 npm start -w @least-count/server` |
+| Deploy | Merge to `main`: Render auto-deploys (see Deploy below). Check it with `npm run smoke -w @least-count/server https://<render-url>` |
 
 ## Architecture
 
@@ -131,18 +132,19 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - `Table.tsx` (solo) and `OnlineGame.tsx` (online) drive it.
   - Differences come in as props: `nextRound` only for whoever may deal, `seatNotes` for offline players, and the `matchEnd` buttons.
 - **Invite links** are `#/join/CODE`. On start, `App.tsx` opens the online screens for an invite link, or when this tab has a saved room.
-- **Dev wiring:** Vite proxies `/socket.io` to the server on :3001, so the browser always talks to its own origin. In production, set `VITE_SERVER_URL` at build time and `CORS_ORIGINS` on the server.
+- **Dev wiring:** Vite proxies `/socket.io` to the server on :3001, so the browser always talks to its own origin. In production the server serves the web app itself, so it's the same origin there too. (`VITE_SERVER_URL` at build time and `CORS_ORIGINS` on the server still work, if the web app is ever hosted separately.)
 
 ### Deploy
 
-- **Two hosts:** the web app is a static upload to **Cloudflare Pages** (project `least-count`). The game server is a **Render free web service** from `render.yaml` (Singapore, `/health` check, `autoDeploy: false`).
-- **`scripts/deploy.sh`** (`npm run deploy`) is the only way to ship.
-  - It refuses to run unless you're on a clean `main` that's up to date with `origin/main` (`--force` overrides). Then it runs typecheck, lint and tests.
-  - It deploys the server first, by POSTing Render's deploy hook and waiting on `/health`. Then it builds the web app with `VITE_SERVER_URL` baked in and uploads it with `npx wrangler@4 pages deploy`. Server first, so browsers never get a client the server doesn't understand yet.
-  - `--smoke` then plays a full match against production.
-- **Settings:** `.env.deploy` (git-ignored; copy `.env.deploy.example`) holds `SERVER_URL`, `RENDER_DEPLOY_HOOK` (a secret) and `PAGES_PROJECT`. Cloudflare auth is `npx wrangler login`, or `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`. On Render, `CORS_ORIGINS` must be the Pages URL.
-- **Free-tier sleep:** the server sleeps after ~15 min idle, and nothing keeps it awake on purpose (the game is played occasionally). The first visit then waits 30–60 s; the online entry screen says the server is waking up after 5 s. Open rooms are lost when it sleeps. Solo play never touches the server.
-- `apps/web/public/_headers` caches Vite's hashed `/assets/*` for a year. `ui/ErrorBoundary.tsx` (in `main.tsx`) shows a Reload screen instead of a blank page after a render crash.
+- **One Render free web service** (`render.yaml`: `least-count-server`, Singapore, `/health` check) runs the game server **and serves the built web app** from the same origin. So there's no CORS and no `VITE_SERVER_URL` in production: the client connects to the page's own origin, as it does through the Vite proxy in dev.
+- **Deploying is merging to `main`:** `autoDeploy: true`, and the build runs `npm ci && npm run build -w @least-count/web -w @least-count/server`. The service was created once as a Blueprint (Render → New → Blueprint → this repo, branch `main`). Later `render.yaml` edits on `main` sync by themselves.
+- **Static serving** (`apps/server/src/static.ts`, built-ins only):
+  - `index.ts` passes `apps/web/dist` (or `WEB_DIST`) to `createApp({ staticDir })`, only once `index.html` exists there, so `npm run dev` is unaffected.
+  - GET/HEAD only. Paths can't escape the folder. `/assets/*` is cached for a year (immutable); everything else is `no-cache`. Text is gzipped once and kept in memory.
+  - No SPA fallback: routing is hash-based.
+  - `/health` and Socket.io's `/socket.io/*` are handled before it.
+- **Free-tier sleep:** the service sleeps after ~15 min idle, and nothing keeps it awake on purpose (the game is played occasionally). The next visit waits 30–60 s before the page loads, and open rooms are lost. The online entry screen says the server is waking up after 5 s of connecting.
+- `ui/ErrorBoundary.tsx` (in `main.tsx`) shows a Reload screen instead of a blank page after a render crash.
 - **Dependencies:** the root `package.json` uses `overrides` to pin `ws` to ≥ 8.23.1. `socket.io-client`'s `engine.io-client` asks for a `ws` range with a known DoS bug. Run `npm audit` after changing Socket.io versions.
 
 ### How the engine works (`packages/engine/src`)
@@ -173,5 +175,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Phases 3–4 (design system, solo table): done**, merged to `main`.
 - **Phase 5 (multiplayer): done**, merged to `dev`.
 - **Phase 6 (UI polish and game feel): done**, merged to `main` (plus a follow-up fix: House rules always visible, themed scrollbars, seat placement).
-- **Phase 7 (deploy): code done** on `feat/deploy`, not yet committed. 192 tests pass. The production build was run locally (web on :4173 talking to the built server on :3002 with CORS limited to the web origin), and `npm run smoke` played a full match against it. Not yet deployed: the Render and Cloudflare accounts and the first `npm run deploy` are the user's steps.
-- **Next:** the first deploy, then a check on two real devices and a Lighthouse pass on the live site.
+- **Phase 7 (deploy): done**, merged to `main`. It first shipped as two hosts (Cloudflare Pages + Render with a deploy script).
+- **Fix: one Render service** on `fix/render-deployment` (PR straight to `main`), not yet committed. The server also serves `apps/web/dist`, Render auto-deploys `main`, and the Cloudflare pieces are gone (`scripts/deploy.sh`, `.env.deploy.example`, `_headers`). 199 tests pass, including the new static-serving tests.
+- **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. Sync `dev` from `main`.
