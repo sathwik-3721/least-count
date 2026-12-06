@@ -5,7 +5,7 @@ import {
   type Ack,
   type RemovedReason,
 } from '@least-count/protocol';
-import { AlertIcon, Button, Panel, Pill } from '../../ui';
+import { AlertIcon, Button, Panel, Pill, Spinner } from '../../ui';
 
 export interface OnlineEntryProps {
   initialName: string;
@@ -63,7 +63,8 @@ export function OnlineEntry({
         </Pill>
       )}
       {!connected && (
-        <p role="status" className="text-sm text-text-muted">
+        <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
+          <Spinner />
           Connecting to the server…
         </p>
       )}
@@ -79,7 +80,7 @@ export function OnlineEntry({
           autoComplete="nickname"
           placeholder="Player"
           onChange={(e) => setName(e.target.value)}
-          className="min-h-12 rounded-xl border border-panel-border bg-bg px-4 text-text placeholder:text-text-muted"
+          className="min-h-12 rounded-xl border border-panel-border bg-bg px-4 text-text transition-colors duration-150 placeholder:text-text-muted hover:border-text-muted focus-visible:border-valid"
         />
       </Panel>
 
@@ -95,19 +96,42 @@ export function OnlineEntry({
           <label htmlFor="room-code" className="sr-only">
             Room code
           </label>
-          <input
-            id="room-code"
-            value={code}
-            inputMode="text"
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="CODE"
-            maxLength={ROOM_CODE_LENGTH + 4}
-            onChange={(e) => setCode(normalizeRoomCode(e.target.value).slice(0, ROOM_CODE_LENGTH))}
-            className="numeric min-h-12 w-0 flex-1 rounded-xl border border-panel-border bg-bg px-4 text-center font-display text-2xl font-extrabold tracking-[0.4em] text-text uppercase placeholder:text-text-muted placeholder:tracking-[0.2em]"
-          />
+          <div className="relative flex w-0 flex-1 flex-col">
+            <input
+              id="room-code"
+              value={code}
+              inputMode="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="CODE"
+              maxLength={ROOM_CODE_LENGTH + 4}
+              onChange={(e) =>
+                setCode(normalizeRoomCode(e.target.value).slice(0, ROOM_CODE_LENGTH))
+              }
+              className={`numeric min-h-12 w-full rounded-xl border bg-bg px-4 pb-1 text-center font-display text-2xl font-extrabold tracking-[0.4em] text-text uppercase transition-[border-color,box-shadow] duration-200 placeholder:text-text-muted placeholder:tracking-[0.2em] ${
+                codeReady ? 'border-valid shadow-glow-valid' : 'border-panel-border'
+              }`}
+            />
+            {/* One slot per character, filling as you type, so the length is obvious. */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-x-4 bottom-1.5 flex justify-center gap-1.5"
+            >
+              {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-0.5 w-5 rounded-full transition-[background-color,transform] duration-150 ease-out ${
+                    i < code.length ? (codeReady ? 'bg-valid' : 'bg-primary') : 'bg-panel-border'
+                  } ${i === code.length ? 'scale-x-125' : ''}`}
+                />
+              ))}
+            </span>
+          </div>
           <Button type="submit" variant="primary" disabled={!codeReady || busy || !connected}>
+            {busy && codeReady ? (
+              <Spinner className="border-on-primary border-t-transparent" />
+            ) : null}
             Join
           </Button>
         </form>

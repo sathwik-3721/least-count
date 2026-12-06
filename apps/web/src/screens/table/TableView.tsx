@@ -1,14 +1,24 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { BotLevel, Card as CardData, PlayerId, PlayerView } from '@least-count/engine';
 import type { ClientAction, LogEntry } from '@least-count/protocol';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
-import { isOut, isWildIn, logText, opponentsInSeatOrder, toggleSelection } from '../../game/view';
-import { AlertIcon, Button, Modal, Pill } from '../../ui';
+import {
+  dropLabel,
+  isOut,
+  isWildIn,
+  logText,
+  opponentsInSeatOrder,
+  toggleSelection,
+} from '../../game/view';
+import { AlertIcon, Button, EASE_OUT, fractionLeft, Modal, Pill } from '../../ui';
 import { Piles } from './Piles';
 import { PlayerArea } from './PlayerArea';
 import { RoundEndModal } from './RoundEndModal';
 import { Scoreboard } from './Scoreboard';
 import { Seat } from './Seat';
+import { ShowReveal } from './ShowReveal';
+import { useHandDrag } from './useHandDrag';
 
 /**
  * The table, for solo and online play alike. It only shows a PlayerView and reports moves;
@@ -53,6 +63,12 @@ export function TableView(props: TableViewProps) {
   const [scoresOpen, setScoresOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  // The last round whose Show reveal has played. Starts at the current result, so joining or
+  // refreshing during a round-end goes straight to the modal.
+  const resultRound = view.lastRoundResult?.roundNumber ?? 0;
+  const [revealedRound, setRevealedRound] = useState(resultRound);
+  const finishReveal = useCallback(() => setRevealedRound(resultRound), [resultRound]);
+  const dropZone = useRef<HTMLDivElement>(null);
 
   const playing = view.phase === 'AWAITING_ACTION' || view.phase === 'AWAITING_DRAW';
   const yourTurn = playing && view.currentPlayerId === view.you;
@@ -67,17 +83,31 @@ export function TableView(props: TableViewProps) {
   const now = useNow(playing && timerSeconds > 0);
   const turnSecondsLeft =
     playing && timerSeconds > 0 ? secondsLeftOf(props.turnStartedAt, timerSeconds, now) : null;
+  const turnFraction =
+    playing && timerSeconds > 0 ? fractionLeft(props.turnStartedAt, timerSeconds, now) : null;
+
+  const handDrag = useHandDrag(liveSelected, dropZone, (cards) => {
+    props.clearError();
+    void Promise.resolve(act({ type: 'DROP', cardIds: cards.map((c) => c.id) })).then((ok) => {
+      if (ok) setSelected([]);
+    });
+  });
+  const dragLabel = handDrag.drag ? dropLabel(view, handDrag.drag.cards) : null;
 
   if (view.phase === 'MATCH_END' && showFinal) return <>{props.matchEnd}</>;
 
   const opponents = opponentsInSeatOrder(view);
-  const seat = (p: (typeof opponents)[number]) => (
+  // Phones: one row for up to 4 opponents, then a second row.
+  const mobileColumns = Math.min(opponents.length, 4);
+  const seat = (p: (typeof opponents)[number], className?: string) => (
     <Seat
       player={p}
       level={props.botLevels[p.id]}
       isTurn={playing && view.currentPlayerId === p.id}
       isDealer={view.dealerId === p.id}
       secondsLeft={view.currentPlayerId === p.id ? turnSecondsLeft : null}
+      timerFraction={view.currentPlayerId === p.id ? turnFraction : null}
+      {...(className ? { className } : {})}
       eliminationScore={view.config.eliminationScore}
       fourColor={fourColor}
       isWild={(card) => isWildIn(view, card)}
@@ -100,7 +130,7 @@ export function TableView(props: TableViewProps) {
             className="min-w-0 flex-1 truncate text-center text-sm text-text-muted"
           >
             <span className="numeric mr-2 font-semibold text-text">Round {view.roundNumber}</span>
-            <span className="hidden sm:inline">{latestText}</span>
+            <LatestMove id={latest?.id} text={latestText} className="hidden sm:inline" />
           </p>
           <Button variant="ghost" className="md:hidden" onClick={() => setScoresOpen(true)}>
             Scores
@@ -114,7 +144,9 @@ export function TableView(props: TableViewProps) {
             {drawerOpen ? 'Hide scores' : 'Scores'}
           </Button>
         </header>
-        <p className="truncate px-3 text-center text-xs text-text-muted sm:hidden">{latestText}</p>
+        <p className="truncate px-3 text-center text-xs text-text-muted sm:hidden">
+          <LatestMove id={latest?.id} text={latestText} />
+        </p>
         {props.notice && (
           <div className="flex justify-center px-3 pt-1" role="status">
             <Pill tone="danger" icon={<AlertIcon />}>
@@ -124,13 +156,16 @@ export function TableView(props: TableViewProps) {
         )}
 
         <div className="relative flex min-h-0 flex-1 flex-col md:block">
-          <div className="flex flex-wrap justify-center gap-2 px-2 pt-3 md:hidden">
+          <div
+            className="mx-auto grid w-full justify-center gap-1.5 px-2 pt-3 md:hidden"
+            style={{ gridTemplateColumns: `repeat(${mobileColumns}, minmax(0, 7.5rem))` }}
+          >
             {opponents.map((p) => (
-              <div key={p.id}>{seat(p)}</div>
+              <div key={p.id}>{seat(p, 'w-full')}</div>
             ))}
           </div>
 
-          <div className="felt relative m-2 flex min-h-48 flex-1 items-center justify-center rounded-[2rem] md:absolute md:inset-x-12 md:top-24 md:bottom-8 md:m-0 md:rounded-[50%]">
+          <div className="felt felt-rail relative m-2 flex min-h-48 flex-1 items-center justify-center rounded-[2rem] md:absolute md:inset-x-12 md:top-24 md:bottom-8 md:m-0 md:rounded-[50%]">
             <Piles
               view={view}
               fourColor={fourColor}
@@ -144,6 +179,18 @@ export function TableView(props: TableViewProps) {
                   ? (card) => void act({ type: 'DRAW', source: 'open', cardId: card.id })
                   : undefined
               }
+              dropZoneRef={dropZone}
+              dropHint={
+                dragLabel && handDrag.drag
+                  ? {
+                      text: dragLabel.matching
+                        ? 'Release to match: no draw'
+                        : `Release to ${dragLabel.text.charAt(0).toLowerCase()}${dragLabel.text.slice(1)}`,
+                      matching: dragLabel.matching,
+                      over: handDrag.drag.over,
+                    }
+                  : null
+              }
             />
             {opponents.map((p, i) => (
               <div
@@ -151,7 +198,7 @@ export function TableView(props: TableViewProps) {
                 className="absolute hidden -translate-x-1/2 -translate-y-1/2 md:block"
                 style={seatPosition(i, opponents.length)}
               >
-                {seat(p)}
+                {seat(p, 'w-32')}
               </div>
             ))}
           </div>
@@ -171,6 +218,8 @@ export function TableView(props: TableViewProps) {
           }}
           onShow={() => void act({ type: 'SHOW' })}
           secondsLeft={yourTurn ? turnSecondsLeft : null}
+          timerFraction={yourTurn ? turnFraction : null}
+          drag={handDrag}
           spectating={spectating}
           onSkipToEnd={props.skipToEnd}
           error={props.error}
@@ -179,7 +228,15 @@ export function TableView(props: TableViewProps) {
 
       {drawerOpen && (
         <aside className="hidden w-72 shrink-0 overflow-y-auto border-l border-panel-border bg-panel p-4 md:block">
-          {scoreboard}
+          {/* The space opens at once (so the table doesn't reflow mid-animation); the contents
+              slide in from the edge they live on. */}
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+          >
+            {scoreboard}
+          </motion.div>
         </aside>
       )}
 
@@ -205,17 +262,51 @@ export function TableView(props: TableViewProps) {
         <p className="text-text-muted">{props.leaveWarning}</p>
       </Modal>
 
-      {(view.phase === 'ROUND_END' || (view.phase === 'MATCH_END' && !showFinal)) && (
-        <RoundEndModal
-          view={view}
-          fourColor={fourColor}
-          endedAt={props.turnStartedAt}
-          countdownRunning={props.countdownRunning}
-          onNextRound={props.nextRound}
-          onReenter={() => void act({ type: 'REENTER' })}
-          onSeeResults={() => setShowFinal(true)}
-        />
-      )}
+      {(view.phase === 'ROUND_END' || (view.phase === 'MATCH_END' && !showFinal)) &&
+        resultRound > revealedRound && (
+          <ShowReveal view={view} fourColor={fourColor} onDone={finishReveal} />
+        )}
+
+      {(view.phase === 'ROUND_END' || (view.phase === 'MATCH_END' && !showFinal)) &&
+        resultRound <= revealedRound && (
+          <RoundEndModal
+            view={view}
+            fourColor={fourColor}
+            endedAt={props.turnStartedAt}
+            countdownRunning={props.countdownRunning}
+            onNextRound={props.nextRound}
+            onReenter={() => void act({ type: 'REENTER' })}
+            onSeeResults={() => setShowFinal(true)}
+          />
+        )}
     </div>
+  );
+}
+
+/** The newest move, sliding up into place as each one arrives. */
+function LatestMove({
+  id,
+  text,
+  className = '',
+}: {
+  id: string | number | undefined;
+  text: string;
+  className?: string;
+}) {
+  return (
+    <span className={`relative ${className}`}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={id ?? 'none'}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
+          className="inline-block"
+        >
+          {text}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   );
 }

@@ -1,8 +1,20 @@
+import { motion } from 'motion/react';
 import { cardLabel, isWild, type PlayerView } from '@least-count/engine';
 import { NEXT_ROUND_SECONDS } from '@least-count/protocol';
 import { secondsLeft, useNow } from '../../game/useNow';
 import { playerById } from '../../game/view';
-import { AlertIcon, Button, Card, CheckIcon, Modal, Pill, StarIcon } from '../../ui';
+import {
+  AlertIcon,
+  AnimatedNumber,
+  Button,
+  Card,
+  CheckIcon,
+  EASE_OUT,
+  fractionLeft,
+  Modal,
+  Pill,
+  StarIcon,
+} from '../../ui';
 
 export interface RoundEndModalProps {
   view: PlayerView;
@@ -38,6 +50,7 @@ export function RoundEndModal({
     ...view.players.filter((p) => p.status === 'active').map((p) => p.score),
   );
   const seconds = secondsLeft(endedAt, NEXT_ROUND_SECONDS, now);
+  const left = fractionLeft(endedAt, NEXT_ROUND_SECONDS, now);
   const countdown = (
     <p className="numeric flex min-h-12 items-center text-sm text-text-muted">
       Next round in {seconds}s
@@ -101,13 +114,36 @@ export function RoundEndModal({
         {result.players.map((p) => {
           const player = playerById(view, p.playerId);
           const isCaller = p.playerId === result.callerId;
+          const i = result.players.indexOf(p);
           return (
-            <li
+            <motion.li
               key={p.playerId}
-              className={`flex flex-col gap-2 rounded-xl border p-2 ${
-                isCaller ? 'border-primary' : 'border-panel-border'
+              initial={{ opacity: 0, y: 8 }}
+              animate={
+                isCaller && !good
+                  ? { opacity: 1, y: 0, x: [0, -5, 5, -3, 3, 0] }
+                  : { opacity: 1, y: 0 }
+              }
+              transition={{
+                delay: 0.05 + i * 0.05,
+                duration: 0.25,
+                ease: EASE_OUT,
+                x: { delay: 0.35, duration: 0.35 },
+              }}
+              className={`relative flex flex-col gap-2 overflow-hidden rounded-xl border p-2 ${
+                isCaller ? (good ? 'border-valid' : 'border-danger') : 'border-panel-border'
               } bg-panel-raised`}
             >
+              {isCaller && good && (
+                // A single gold sweep across the caller's row: a Good Show.
+                <motion.span
+                  aria-hidden
+                  initial={{ x: '-100%' }}
+                  animate={{ x: '100%' }}
+                  transition={{ delay: 0.3, duration: 0.9, ease: [0.77, 0, 0.175, 1] }}
+                  className="pointer-events-none absolute inset-0 bg-linear-to-r from-transparent via-primary/25 to-transparent"
+                />
+              )}
               <div className="numeric flex items-center justify-between gap-2 text-sm">
                 <span className="font-semibold">
                   {p.playerId === view.you ? 'You' : player?.name}
@@ -122,7 +158,12 @@ export function RoundEndModal({
                   ) : (
                     <span className={p.points === 0 ? 'text-valid' : ''}>+{p.points}</span>
                   )}
-                  <span className="w-10 text-right font-bold">{p.scoreAfter}</span>
+                  <AnimatedNumber
+                    value={p.scoreAfter}
+                    from={p.scoreAfter - p.points}
+                    delay={0.3 + i * 0.05}
+                    className="w-10 text-right font-bold"
+                  />
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -145,10 +186,19 @@ export function RoundEndModal({
                   </Pill>
                 )}
               </div>
-            </li>
+            </motion.li>
           );
         })}
       </ul>
+      {countdownRunning && !matchOver && (
+        // The next-round countdown as a bar that empties. Linear: it's a clock.
+        <div aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-bg">
+          <div
+            className="h-full origin-left rounded-full bg-primary"
+            style={{ transform: `scaleX(${left})`, transition: 'transform 250ms linear' }}
+          />
+        </div>
+      )}
     </Modal>
   );
 }

@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - PRs go **feat → dev → main**. Phases 0–2 were built on `dev` and merged to `main`.
   - From Phase 3 on, each phase gets its own branch (`feat/<phase>`, e.g. `feat/design-system`), created from an up-to-date `dev` (`git fetch`, then `git checkout -b feat/<phase> origin/dev`). Its PR targets `dev`.
-  - After every two feat PRs land in `dev`, one PR merges `dev` into `main`: phases 3 and 4, then 5 and 6.
+  - After every two feat PRs land in `dev`, one PR merges `dev` into `main`: phases 3 and 4, then 5 and 6. Phase 7 (deploy) gets its own.
 - **Claude may only check out and create branches.** Never run `git add`, `git commit`, or `git push`; the user does those.
 - At the end of every phase, update this file (commands, architecture, status), then stop and wait for the user before starting the next phase.
 
@@ -64,6 +64,12 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Colors never carry meaning alone: danger, joker and turn states always come with an icon or label (plan.md §5).
   - `Modal` uses the native `<dialog>` and is controlled by its `open` prop.
   - Helpers that aren't components go in separate files (`cardText.ts`), or ESLint's react-refresh rule warns.
+- **Motion** (Phase 6, following the emil-design-eng skill):
+  - Easing tokens in `@theme`: `--ease-out` (entering, press feedback), `--ease-in-out` (moving on screen), `--ease-drawer`. The same curves and springs for Motion are in `ui/motion.ts` (`EASE_OUT`, `SPRING_UI`, `SPRING_SOFT`), along with `tilt()` (a stable per-card angle) and `fractionLeft()` (for timer rings and bars).
+  - Every pressable thing scales to 0.97 on `:active`. Animate only `transform` and `opacity`, keep UI motion under 300 ms, and make exits faster than entrances.
+  - `Modal` animates in CSS (`dialog.modal` in `index.css`, with `@starting-style`). `felt` is the cloth; add `felt-rail` for the table's padded edge.
+  - Reduced motion: the CSS rule stops keyframe loops but keeps short transitions. `Confetti` and `ShowReveal` skip themselves, and `AnimatedNumber` jumps straight to its value.
+  - More components in `ui/`: `HoldButton` (press-and-hold; keyboard hold works, and assistive tech gets a two-step confirm), `AnimatedNumber`, `TimerRing`, `Spinner`, `ThinkingDots`, `Confetti`.
 - **Preview page:** `preview/Preview.tsx`, lazy-loaded at `#/preview`. It shows every token, card and component state, plus a live contrast table.
 - **Component tests** render to static HTML with `react-dom/server` in a Node environment; there's no jsdom.
 - **Line endings:** `.gitattributes` forces LF. With `core.autocrlf=true`, Windows checks files out as CRLF, which fails `npm run format:check`.
@@ -82,6 +88,10 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - The human's turn timer sends `TIMEOUT`. It runs for the whole turn: dropping doesn't restart it.
   - The next-round countdown (`NEXT_ROUND_SECONDS`) pauses while the human has a re-entry choice.
 - **`game/view.ts`** holds UI helpers over a `PlayerView`: hand sorting, wild checks, the matching-drop check and same-rank multi-select.
+- **Hand interactions** (`PlayerArea.tsx`, `useHandDrag.ts`): the hand fans in an arc. The fan rotation and the selected lift sit on an inner layer, because the outer button carries the `layoutId`, and a rotation there would fight the flight to the pile.
+  - Drag a card (or the selection it belongs to) onto the open pile, or flick it upward, to drop. Drag a card down from the closed pile or a pickable card to draw. Taps and the buttons still work.
+  - `dropLabel()` (`game/view.ts`) gives the Drop button its text. `showNeedsHold()` turns Show into a hold when the limit is "any" and the hand is over 10.
+- **Show reveal:** `ShowReveal.tsx` plays for about 1.5 s before `RoundEndModal`. `TableView` tracks the last revealed round, so a refresh during round-end goes straight to the modal.
 - **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
 - **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`), with a scoreboard drawer on the right.
 - **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
@@ -148,5 +158,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 
 - **Phases 0–2 (scaffold, engine core, bots): done**, merged to `main`.
 - **Phases 3–4 (design system, solo table): done**, merged to `main`.
-- **Phase 5 (multiplayer): done** on `feat/multiplayer`, not yet committed. 187 tests pass, and `npm run smoke` played a full 3-player match through the dev proxy. Not yet clicked through in real browser tabs.
-- **Next:** Phase 6 (polish and deploy): accessibility and reduced-motion pass, loading and error states, deploy (web on Cloudflare Pages, server on a Render free web service; see plan.md §6), then a `dev` → `main` PR for phases 5 and 6.
+- **Phase 5 (multiplayer): done**, merged to `dev`.
+- **Phase 6 (UI polish and game feel): done** on `feat/polish`, not yet committed. 192 tests pass, and `npm run smoke` played a full match. Not yet checked by hand in a browser (drag, hold-to-Show, the reveal, phone widths, reduced motion).
+- **Next:** Phase 7 (deploy): accessibility pass, loading and error states, deploy (web on Cloudflare Pages, server on a Render free web service; see plan.md §6). A `dev` → `main` PR for phases 5 and 6 comes before it.

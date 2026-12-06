@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel, type RuleConfig } from '@least-count/engine';
 import { BOT_NAMES } from '@least-count/protocol';
 import type { SoloSetup as Setup } from '../game/solo';
@@ -53,7 +54,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
             autoComplete="nickname"
             placeholder="You"
             onChange={(e) => setName(e.target.value)}
-            className="min-h-12 rounded-xl border border-panel-border bg-bg px-4 text-text placeholder:text-text-muted"
+            className="min-h-12 rounded-xl border border-panel-border bg-bg px-4 text-text transition-colors duration-150 placeholder:text-text-muted hover:border-text-muted focus-visible:border-valid"
           />
         </Panel>
 
@@ -62,32 +63,43 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
             <h2 className="text-xl">Opponents</h2>
             <span className="numeric text-sm text-text-muted">{bots.length + 1} players</span>
           </div>
-          <ul className="flex flex-col gap-2">
-            {bots.map((level, i) => (
-              <li key={i} className="flex items-center gap-3">
-                <span className="flex w-24 shrink-0 items-center gap-2 font-semibold">
-                  <BotIcon className="text-text-muted" />
-                  {BOT_NAMES[i]}
-                </span>
-                <Segmented
-                  label={`${BOT_NAMES[i]}'s level`}
-                  hideLabel
-                  className="flex-1"
-                  value={level}
-                  options={LEVEL_OPTIONS}
-                  onChange={(v) => setBots((b) => b.map((x, j) => (j === i ? v : x)))}
-                />
-                <button
-                  type="button"
-                  aria-label={`Remove ${BOT_NAMES[i]}`}
-                  disabled={bots.length <= 1}
-                  onClick={() => setBots((b) => b.filter((_, j) => j !== i))}
-                  className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted hover:bg-panel-raised hover:text-text disabled:cursor-not-allowed disabled:opacity-30"
+          <ul className="flex flex-col">
+            <AnimatePresence initial={false}>
+              {bots.map((level, i) => (
+                <motion.li
+                  key={i}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                  className="overflow-hidden"
                 >
-                  <CloseIcon />
-                </button>
-              </li>
-            ))}
+                  <div className="flex items-center gap-3 py-1">
+                    <span className="flex w-24 shrink-0 items-center gap-2 font-semibold">
+                      <BotIcon className="text-text-muted" />
+                      {BOT_NAMES[i]}
+                    </span>
+                    <Segmented
+                      label={`${BOT_NAMES[i]}'s level`}
+                      hideLabel
+                      className="flex-1"
+                      value={level}
+                      options={LEVEL_OPTIONS}
+                      onChange={(v) => setBots((b) => b.map((x, j) => (j === i ? v : x)))}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remove ${BOT_NAMES[i]}`}
+                      disabled={bots.length <= 1}
+                      onClick={() => setBots((b) => b.filter((_, j) => j !== i))}
+                      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-panel-raised hover:text-text enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <CloseIcon />
+                    </button>
+                  </div>
+                </motion.li>
+              ))}
+            </AnimatePresence>
           </ul>
           <Button
             disabled={bots.length >= MAX_BOTS}

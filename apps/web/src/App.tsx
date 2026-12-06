@@ -103,6 +103,8 @@ export function App() {
       <Home
         onPlaySolo={() => setScreen({ name: 'setup' })}
         onPlayOnline={() => setScreen({ name: 'online', inviteCode: '' })}
+        lastSetup={lastSetup}
+        onQuickDeal={() => setScreen({ name: 'play', setup: lastSetup, key: Date.now() })}
       />
     );
   }
