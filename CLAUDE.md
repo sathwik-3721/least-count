@@ -8,7 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Git workflow
 
-- All development happens directly on the `dev` branch. There are no per-phase branches. `dev` is merged into `main` only once, after **all** phases are done. Don't sync `dev` with `main` between phases.
+- PRs go **feat → dev → main**. Phases 0–2 were built on `dev` and merged to `main`.
+  - From Phase 3 on, each phase gets its own branch (`feat/<phase>`, e.g. `feat/design-system`), created from an up-to-date `dev` (`git fetch`, then `git checkout -b feat/<phase> origin/dev`). Its PR targets `dev`.
+  - After every two feat PRs land in `dev`, one PR merges `dev` into `main`: phases 3 and 4, then 5 and 6.
 - **Claude may only check out and create branches.** Never run `git add`, `git commit`, or `git push`; the user does those.
 - At the end of every phase, update this file (commands, architecture, status), then stop and wait for the user before starting the next phase.
 
@@ -20,7 +22,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Web and server together (web on :5173, server on :3001) | `npm run dev` |
 | Build all workspaces | `npm run build` |
 | Typecheck all workspaces | `npm run typecheck` |
-| All tests (Vitest projects: `engine`, `server`) | `npm test` |
+| All tests (Vitest projects: `engine`, `server`, `web`) | `npm test` |
+| Design-system preview | `npm run dev`, then open `http://localhost:5173/#/preview` |
 | One project | `npx vitest run --project engine` |
 | One test by name | `npx vitest run -t "health check"` |
 | Lint / format | `npm run lint` / `npm run format` (Markdown is excluded from Prettier) |
@@ -31,7 +34,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```
 packages/engine   @least-count/engine: pure TS game engine (no dependencies)
 apps/server       @least-count/server: Node HTTP + Socket.io, runs the engine on the server
-apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motion (Phase 4)
+apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motion (the `motion` package); solo play vs bots
 ```
 
 - **The engine is the single source of truth for rules.** The server, single-player mode, and bots all call the same engine. Keep game logic out of `apps/*`.
@@ -39,7 +42,49 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **The engine ships TypeScript source, not a build.** Its `exports` point at `src/index.ts`. Vite and tsx compile it directly, and the server build (`apps/server/tsup.config.ts`) bundles it in with `noExternal`.
 - **The server is authoritative.** Clients only ever receive their own per-player view of the game, never other players' hands or the deck order. `createApp()` in `apps/server/src/app.ts` builds the server without starting it, so tests can listen on port 0.
 - **TypeScript is strict** (`tsconfig.base.json`), including `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, and `verbatimModuleSyntax` (so use `import type` for types). Each workspace has its own `tsconfig.json` and is typechecked with `tsc` (no emit).
-- **Tailwind v4** is configured in CSS, not in a `tailwind.config` file. Design tokens will go in an `@theme` block in `apps/web/src/index.css` (Phase 3).
+- **Tailwind v4** is configured in CSS, not in a `tailwind.config` file. The design tokens live in the `@theme static` block in `apps/web/src/index.css` (see below).
+
+### Design system (`apps/web/src`)
+
+- **Tokens:** every color and font is a variable in the `@theme static` block of `index.css`.
+  - `--color-*: initial` removes Tailwind's stock palette, so only our tokens exist as utilities (`bg-panel`, `text-primary`, `text-on-primary`, `font-card`…).
+  - `static` keeps every variable in the output, because SVG attributes use them through `var()`, which Tailwind can't see.
+  - Custom utilities: `felt` (table surface) and `numeric` (tabular numbers).
+- **Contrast is tested.** `theme/contrast.test.ts` parses the colors out of `index.css` and checks every pair in `CONTRAST_PAIRS` (`theme/contrast.ts`) against WCAG AA: 4.5 for text, 3 for UI parts.
+  - When you add a token or a new color pairing, add the pair there.
+  - The web Vitest project needs `css: true`, or `?raw` CSS imports come back empty.
+- **Fonts are self-hosted** through `@fontsource-variable/*` (Inter, Bricolage Grotesque, Fraunces), so solo play works offline.
+- **Components** are in `ui/` (import from `./ui`): `Card`, `Button`, `Panel`, `Pill`, `Modal` and stroke icons.
+  - `<Card>` is a 100×140 SVG and purely visual; wrap it in a button to make it pickable.
+    - Suits are SVG paths, not ♠♥♦♣ characters, which iOS renders as emoji.
+    - Props: `faceDown`, `wild` (lavender glow and star badge), `selected`, `fourColor`, `size`.
+  - Colors never carry meaning alone: danger, joker and turn states always come with an icon or label (plan.md §5).
+  - `Modal` uses the native `<dialog>` and is controlled by its `open` prop.
+  - Helpers that aren't components go in separate files (`cardText.ts`), or ESLint's react-refresh rule warns.
+- **Preview page:** `preview/Preview.tsx`, lazy-loaded at `#/preview`. It shows every token, card and component state, plus a live contrast table.
+- **Component tests** render to static HTML with `react-dom/server` in a Node environment; there's no jsdom.
+- **Line endings:** `.gitattributes` forces LF. With `core.autocrlf=true`, Windows checks files out as CRLF, which fails `npm run format:check`.
+
+### Solo play (`apps/web/src/game`, `apps/web/src/screens`)
+
+- **Screens are React state, not URLs** (`App.tsx`: home → setup → play), so the browser's Back button can't drop you out of a match. Only `#/preview` has a URL.
+- **`game/solo.ts` is the pure controller.** No React, timers or `Date.now`; time comes in as a `now` argument. It holds `SoloGame`: the engine state, bot levels, the bot RNG, a move log and `turnStartedAt`.
+  - `applySoloAction` applies any action and writes plain-English log lines.
+  - `nextBotStep` returns what a bot wants to do next, or null when it's the human's move.
+  - `startNextRound` settles any bot re-entries, then deals.
+  - `finishMatchInstantly` backs the "Skip to the result" button for a human who is out.
+  - The human is always `HUMAN_ID` (`'you'`) in seat 1, and plays first.
+- **`game/useSoloGame.ts` adds the timing.** Every update goes through `update()`, which keeps a ref and the state in step, so timers always act on the latest game.
+  - Bots act one step at a time after a "thinking" delay (`botDelay`).
+  - The human's turn timer sends `TIMEOUT`. It runs for the whole turn: dropping doesn't restart it.
+  - The next-round countdown (`NEXT_ROUND_SECONDS`) pauses while the human has a re-entry choice.
+- **`game/view.ts`** holds UI helpers over a `PlayerView`: hand sorting, wild checks, the matching-drop check and same-rank multi-select.
+- **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
+- **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `Table.tsx`), with a scoreboard drawer on the right.
+- **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
+- **Tests:**
+  - `game/solo.test.ts` plays whole matches with the human seat on autopilot.
+  - `screens/table/render.test.tsx` plays a match and renders every table component at sampled steps, so a render crash in any phase fails the build.
 
 ### How the engine works (`packages/engine/src`)
 
@@ -65,7 +110,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 
 ## Status
 
-- **Phase 0 (scaffold): done.**
-- **Phase 1 (engine core): done.**
-- **Phase 2 (bots): done** on `dev`, not yet committed. 128 tests pass.
-- **Next: Phase 3 (design system):** color and font tokens in `apps/web/src/index.css`, the SVG `<Card>`, and the basic components.
+- **Phases 0–2 (scaffold, engine core, bots): done**, merged to `main`.
+- **Phase 3 (design system): done**, merged to `dev`.
+- **Phase 4 (solo table): done** on `feat/solo-table`, not yet committed. 153 tests pass. Not yet played through in a real browser.
+- **Next:** a `dev` → `main` PR for phases 3 and 4, then Phase 5 (multiplayer): Socket.io rooms, the lobby, a server-side timer and reconnects.

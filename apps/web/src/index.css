@@ -1,3 +1,100 @@
 @import 'tailwindcss';
 
-/* Design tokens (colors, fonts) arrive in Phase 3 (feat/design-system) as an @theme block. */
+/* Self-hosted variable fonts, so the app works offline. */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/fraunces';
+
+/*
+ * "Midnight Club Felt" design tokens (plan.md §2).
+ * Every color here becomes a Tailwind utility, e.g. --color-primary → bg-primary / text-primary.
+ * src/theme/contrast.test.ts parses this block and checks text/background pairs against WCAG AA,
+ * so keep each color a plain 6-digit hex. `static` emits every variable, even ones only used
+ * through var() in inline SVG attributes.
+ */
+@theme static {
+  --color-*: initial;
+
+  --color-bg: #0d1210;
+  --color-felt: #13392b;
+  --color-felt-edge: #0a1d16;
+  --color-felt-ring: #2a5444;
+  --color-panel: #18201d;
+  --color-panel-raised: #212b27;
+  --color-panel-border: #2c3833;
+
+  --color-primary: #f2b544;
+  --color-primary-hover: #f6c76b;
+  --color-on-primary: #1a1405;
+  --color-valid: #7fe3c4;
+  --color-danger: #ff6b5b;
+  --color-on-danger: #1f0806;
+  --color-joker: #b99af8;
+  --color-on-joker: #160c2b;
+  --color-joker-ink: #5b3bb0;
+
+  --color-text: #f4f1e8;
+  --color-text-muted: #a3ada8;
+
+  --color-card-face: #faf6ee;
+  --color-card-edge: #d9d2c3;
+  --color-suit-black: #1c1c1e;
+  --color-suit-red: #c62828;
+  --color-suit-club-4c: #1f7a4d;
+  --color-suit-diamond-4c: #1e5fb8;
+  --color-card-back: #6e1f2a;
+  --color-card-back-line: #e0a63a;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-black: #000000;
+
+  --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Telugu', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif;
+  --font-card: 'Fraunces Variable', Georgia, serif;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 10px rgb(0 0 0 / 0.25);
+  --shadow-glow-primary: 0 0 0 2px var(--color-primary), 0 0 18px rgb(242 181 68 / 0.45);
+  --shadow-glow-joker: 0 0 0 2px var(--color-joker), 0 0 16px rgb(185 154 248 / 0.5);
+  --shadow-glow-valid: 0 0 0 2px var(--color-valid), 0 0 12px rgb(127 227 196 / 0.4);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-bg font-sans text-text antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-extrabold tracking-tight;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-valid);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility felt {
+  background: radial-gradient(ellipse at center, var(--color-felt) 0%, var(--color-felt-edge) 100%);
+  box-shadow: inset 0 0 0 3px var(--color-felt-ring);
+}
+
+/* Scores, timers and room codes: numbers that don't jitter as they change. */
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+}
