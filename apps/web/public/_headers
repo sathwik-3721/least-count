@@ -1,0 +1,4 @@
+# Cloudflare Pages response headers.
+# Vite's hashed build files never change, so browsers may keep them for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
