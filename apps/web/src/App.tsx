@@ -2,7 +2,9 @@ import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { SoloSetup as Setup } from './game/solo';
 import { loadPrefs, loadSetup, savePrefs, saveSetup, type Prefs } from './game/storage';
+import { inviteCodeFromHash, savedRoomCode } from './net/session';
 import { Home } from './screens/Home';
+import { Online } from './screens/online/Online';
 import { SoloSetup } from './screens/SoloSetup';
 import { Table } from './screens/table/Table';
 
@@ -18,7 +20,18 @@ function useHash() {
   return useSyncExternalStore(subscribe, () => window.location.hash);
 }
 
-type Screen = { name: 'home' } | { name: 'setup' } | { name: 'play'; setup: Setup; key: number };
+type Screen =
+  | { name: 'home' }
+  | { name: 'setup' }
+  | { name: 'play'; setup: Setup; key: number }
+  | { name: 'online'; inviteCode: string };
+
+/** Start online if this is an invite link, or if this tab was seated in a room before a refresh. */
+function initialScreen(): Screen {
+  const inviteCode = inviteCodeFromHash(window.location.hash);
+  if (inviteCode || savedRoomCode()) return { name: 'online', inviteCode: inviteCode ?? '' };
+  return { name: 'home' };
+}
 
 /**
  * Screens are plain state, not URLs, so the browser's Back button can't drop you out of a match
@@ -26,7 +39,7 @@ type Screen = { name: 'home' } | { name: 'setup' } | { name: 'play'; setup: Setu
  */
 export function App() {
   const hash = useHash();
-  const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [screen, setScreen] = useState<Screen>(initialScreen);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [lastSetup, setLastSetup] = useState<Setup>(loadSetup);
 
@@ -56,6 +69,25 @@ export function App() {
         }}
       />
     );
+  } else if (screen.name === 'online') {
+    content = (
+      <Online
+        prefs={prefs}
+        onPrefsChange={changePrefs}
+        inviteCode={screen.inviteCode}
+        savedName={lastSetup.name}
+        onNameUsed={(name) => {
+          const next = { ...lastSetup, name };
+          setLastSetup(next);
+          saveSetup(next);
+        }}
+        onExit={() => {
+          // Drop the invite link from the address bar so a refresh goes home.
+          history.replaceState(null, '', window.location.pathname);
+          setScreen({ name: 'home' });
+        }}
+      />
+    );
   } else if (screen.name === 'play') {
     content = (
       <Table
@@ -67,7 +99,12 @@ export function App() {
       />
     );
   } else {
-    content = <Home onPlaySolo={() => setScreen({ name: 'setup' })} />;
+    content = (
+      <Home
+        onPlaySolo={() => setScreen({ name: 'setup' })}
+        onPlayOnline={() => setScreen({ name: 'online', inviteCode: '' })}
+      />
+    );
   }
 
   // reducedMotion="user": Framer Motion skips movement when the OS asks for reduced motion.

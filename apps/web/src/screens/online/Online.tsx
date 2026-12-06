@@ -1,0 +1,61 @@
+import { cleanName } from '@least-count/protocol';
+import type { Prefs } from '../../game/storage';
+import { useOnline } from '../../net/useOnline';
+import { Lobby } from './Lobby';
+import { OnlineEntry } from './OnlineEntry';
+import { OnlineGame } from './OnlineGame';
+
+export interface OnlineProps {
+  prefs: Prefs;
+  onPrefsChange: (prefs: Prefs) => void;
+  /** From an invite link. */
+  inviteCode: string;
+  savedName: string;
+  onNameUsed: (name: string) => void;
+  onExit: () => void;
+}
+
+/** Everything online: the join/create form, the lobby, and the table. One connection for all. */
+export function Online({
+  prefs,
+  onPrefsChange,
+  inviteCode,
+  savedName,
+  onNameUsed,
+  onExit,
+}: OnlineProps) {
+  const online = useOnline();
+  const { room } = online;
+
+  if (!room) {
+    if (online.resuming) {
+      return (
+        <main className="felt grid min-h-dvh place-items-center p-6" role="status">
+          <p className="text-lg">Rejoining your table…</p>
+        </main>
+      );
+    }
+    return (
+      <OnlineEntry
+        initialName={savedName}
+        initialCode={inviteCode}
+        removed={online.removed}
+        connected={online.connection === 'online'}
+        onCreate={(name) => {
+          onNameUsed(cleanName(name));
+          return online.create(name);
+        }}
+        onJoin={(code, name) => {
+          onNameUsed(cleanName(name));
+          return online.join(code, name);
+        }}
+        onBack={onExit}
+      />
+    );
+  }
+
+  if (room.status === 'lobby' || !room.game) {
+    return <Lobby room={room} online={online} prefs={prefs} onPrefsChange={onPrefsChange} />;
+  }
+  return <OnlineGame room={room} online={online} prefs={prefs} />;
+}

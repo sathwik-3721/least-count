@@ -1,32 +1,38 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import { Server as IoServer } from 'socket.io';
 import { ENGINE_VERSION } from '@least-count/engine';
+import { attachRooms, type GameServer, type RoomServerOptions } from './rooms/socket';
+import type { RoomManager } from './rooms/RoomManager';
 
-export interface AppOptions {
+export interface AppOptions extends RoomServerOptions {
   /** Origins allowed to open a Socket.io connection (the Vite dev server by default). */
   corsOrigins: string[];
 }
 
 export interface App {
   http: HttpServer;
-  io: IoServer;
+  io: GameServer;
+  rooms: RoomManager;
 }
 
-/**
- * Builds the HTTP + Socket.io server without listening, so tests can start it on a random port.
- * Phase 5 (feat/multiplayer) adds the room manager and game events here.
- */
-export function createApp({ corsOrigins }: AppOptions): App {
+/** Builds the HTTP + Socket.io server without listening, so tests can start it on a random port. */
+export function createApp({ corsOrigins, ...roomOptions }: AppOptions): App {
   const http = createServer((req, res) => {
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, engine: ENGINE_VERSION }));
+      res.end(JSON.stringify({ ok: true, engine: ENGINE_VERSION, rooms: rooms.size }));
       return;
     }
     res.writeHead(404).end();
   });
 
-  const io = new IoServer(http, { cors: { origin: corsOrigins } });
+  const io: GameServer = new IoServer(http, {
+    cors: { origin: corsOrigins },
+    // Small JSON messages only; refuse anything large.
+    maxHttpBufferSize: 16_000,
+  });
+  // Declared after the request handler, which only runs once the server is listening.
+  const rooms = attachRooms(io, roomOptions);
 
-  return { http, io };
+  return { http, io, rooms };
 }

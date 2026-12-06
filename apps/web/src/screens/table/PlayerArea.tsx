@@ -15,7 +15,8 @@ export interface PlayerAreaProps {
   secondsLeft: number | null;
   /** You're eliminated with no way back: watch, or skip to the result. */
   spectating: boolean;
-  onSkipToEnd: () => void;
+  /** Solo only. */
+  onSkipToEnd?: (() => void) | undefined;
   error: string | null;
 }
 
@@ -44,7 +45,7 @@ export function PlayerArea({
       <StatusLine view={view} spectating={spectating} secondsLeft={secondsLeft} />
 
       {spectating ? (
-        <Button onClick={onSkipToEnd}>Skip to the result</Button>
+        onSkipToEnd && <Button onClick={onSkipToEnd}>Skip to the result</Button>
       ) : (
         <div
           key={view.roundNumber}

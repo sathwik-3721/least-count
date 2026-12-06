@@ -1,6 +1,7 @@
 import type { PlayerView } from '@least-count/engine';
-import type { LogEntry } from '../../game/solo';
+import type { LogEntry } from '@least-count/protocol';
 import { RULE_FIELDS } from '../../game/rules';
+import { logText } from '../../game/view';
 import { AlertIcon } from '../../ui';
 
 /** Scores, the recent-moves log and the house rules. A drawer on desktop, a modal on mobile. */
@@ -62,7 +63,7 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
                           : 'text-text-muted'
                 }
               >
-                {entry.text}
+                {logText(view, entry)}
               </li>
             ))}
         </ol>
