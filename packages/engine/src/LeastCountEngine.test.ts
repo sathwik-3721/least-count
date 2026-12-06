@@ -119,6 +119,8 @@ describe('SHOW', () => {
   });
 
   it.each([
+    [3, ['AS', '2H'], true],
+    [3, ['2S', '2H'], false],
     [7, ['3S', '4H'], true],
     [10, ['5S', '6H'], false],
     ['any', ['KS', 'KH'], true],

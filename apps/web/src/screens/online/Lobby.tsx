@@ -71,13 +71,15 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
   const setRule = <K extends keyof RuleConfig>(key: K, value: RuleConfig[K]) =>
     void run(online.update({ config: { [key]: value } }));
 
+  const tooFew = room.seats.length < MIN_PLAYERS;
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm text-text-muted">Room code</p>
           <p
-            className="numeric font-display text-4xl font-extrabold tracking-[0.3em] sm:text-5xl"
+            className="numeric font-display text-4xl font-extrabold tracking-[0.3em] max-[379px]:text-3xl sm:text-5xl"
             aria-label={`Room code ${room.code.split('').join(' ')}`}
           >
             {room.code}
@@ -204,21 +206,24 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
         </Pill>
       )}
 
-      {isHost ? (
-        <Button
-          variant="primary"
-          size="lg"
-          className="sticky bottom-4 shadow-2xl"
-          disabled={room.seats.length < MIN_PLAYERS}
-          onClick={() => void run(online.start())}
-        >
-          {room.seats.length < MIN_PLAYERS ? 'Add a bot or invite a friend' : 'Deal'}
-        </Button>
-      ) : (
-        <p className="sticky bottom-4 rounded-xl bg-panel p-4 text-center text-text-muted shadow-2xl">
-          Waiting for {host?.name ?? 'the host'} to deal…
-        </p>
-      )}
+      {/* A solid bar, so the settings scroll under it instead of showing through. */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-linear-to-t from-bg from-60% to-transparent px-4 pt-6 pb-safe">
+        {isHost ? (
+          <Button
+            variant="primary"
+            size="lg"
+            className={`w-full disabled:font-sans disabled:text-base disabled:font-semibold disabled:tracking-normal disabled:normal-case ${tooFew ? '' : 'shadow-2xl'}`}
+            disabled={tooFew}
+            onClick={() => void run(online.start())}
+          >
+            {tooFew ? 'Add a bot or invite a friend' : 'Deal'}
+          </Button>
+        ) : (
+          <p className="rounded-xl border border-panel-border bg-panel p-4 text-center text-text-muted">
+            Waiting for {host?.name ?? 'the host'} to deal…
+          </p>
+        )}
+      </div>
     </main>
   );
 }

@@ -10,11 +10,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: ReactNode;
 }
 
+// Disabled is drawn with solid, muted colors, never opacity: a see-through button over
+// scrolling content (a sticky bar) lets the text behind it show through.
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
-  secondary: 'bg-panel-raised text-text border border-panel-border hover:border-text-muted',
-  ghost: 'text-text hover:bg-panel-raised',
-  danger: 'border-2 border-danger text-danger hover:bg-danger hover:text-on-danger',
+  primary:
+    'bg-primary text-on-primary enabled:hover:bg-primary-hover disabled:border disabled:border-panel-border disabled:bg-panel-raised disabled:text-text-muted disabled:shadow-none',
+  secondary:
+    'bg-panel-raised text-text border border-panel-border enabled:hover:border-text-muted disabled:text-text-muted',
+  ghost: 'text-text enabled:hover:bg-panel-raised disabled:text-text-muted',
+  danger:
+    'border-2 border-danger text-danger enabled:hover:bg-danger enabled:hover:text-on-danger disabled:border-panel-border disabled:text-text-muted',
 };
 
 // Both sizes keep the 48 px minimum tap target (plan.md §5).
@@ -36,7 +41,7 @@ export function Button({
     <button
       type={type}
       // Press feedback: a slight scale on :active, so the button feels like it heard you.
-      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-150 ease-out select-none enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-150 ease-out select-none enabled:active:scale-[0.97] disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     >
       {icon && <span className="text-[1.15em]">{icon}</span>}

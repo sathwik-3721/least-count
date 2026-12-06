@@ -75,10 +75,11 @@ export function Seat({
           <span className="line-clamp-2 text-sm font-semibold break-words">{player.name}</span>
           {isTurn && <ThinkingDots className="mt-0.5 text-primary" />}
         </span>
+        {/* On phones the badge sits in the seat's corner, so the name keeps the width. */}
         {isDealer && (
           <span
             title="Dealer"
-            className="grid size-5 shrink-0 place-items-center rounded-full border border-text-muted text-[10px] font-bold text-text-muted"
+            className="grid size-5 shrink-0 place-items-center rounded-full border border-text-muted bg-panel text-[10px] font-bold text-text-muted max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:size-4 max-sm:text-[9px]"
           >
             D
           </span>

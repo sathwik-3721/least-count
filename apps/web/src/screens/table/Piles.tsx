@@ -17,7 +17,7 @@ export interface PilesProps {
   dropHint?: { text: string; matching: boolean; over: boolean } | null | undefined;
 }
 
-const CARD_W = 'w-14 sm:w-18 md:w-20';
+const CARD_W = 'w-12 min-[380px]:w-14 sm:w-18 md:w-20';
 /** How many buried cards peek out from under the open pile. */
 const BURIED_SHOWN = 3;
 
@@ -40,7 +40,7 @@ export function Piles({
   const dragged = useRef(false);
 
   return (
-    <div className="flex items-start justify-center gap-6 sm:gap-10">
+    <div className="flex items-start justify-center gap-4 min-[380px]:gap-6 sm:gap-10">
       {/* Closed pile over the sideways Open Joker */}
       <div className="flex flex-col items-center gap-2">
         <div className="relative">

@@ -1,7 +1,7 @@
 /** Host settings. Every field has a fixed set of allowed values, listed in `RULE_OPTIONS`. */
 export interface RuleConfig {
   /** A player may call Show only when their hand total is at most this. `'any'` = Open Show. */
-  readonly showLimit: 5 | 7 | 10 | 'any';
+  readonly showLimit: 3 | 5 | 7 | 10 | 'any';
   /** Reaching this cumulative score eliminates a player. */
   readonly eliminationScore: 100 | 200 | 300;
   readonly cardsPerPlayer: 5 | 6 | 7;
@@ -18,7 +18,7 @@ export interface RuleConfig {
 }
 
 export const RULE_OPTIONS = {
-  showLimit: [5, 7, 10, 'any'],
+  showLimit: [3, 5, 7, 10, 'any'],
   eliminationScore: [100, 200, 300],
   cardsPerPlayer: [5, 6, 7],
   faceCardValues: ['flat', 'ranked'],

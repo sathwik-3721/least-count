@@ -100,6 +100,12 @@
     color-scheme: dark;
   }
 
+  /* A stray wide element must never make a phone zoom the whole page out. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-bg font-sans text-text antialiased;
   }
@@ -230,4 +236,19 @@
 /* A scrolling list whose last line fades out, so a cut-off line reads as "more below". */
 @utility scroll-fade {
   mask-image: linear-gradient(to bottom, black calc(100% - 1.25rem), transparent);
+}
+
+/*
+ * Safe areas: index.html sets viewport-fit=cover, so on phones with a notch or a home bar the
+ * page runs under them. These keep content clear, with a minimum when there's no inset.
+ */
+@utility pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+@utility py-safe {
+  padding-top: max(3rem, env(safe-area-inset-top));
+  padding-bottom: max(3rem, env(safe-area-inset-bottom));
 }

@@ -20,7 +20,7 @@ export function MatchEnd({ view, bots, actions }: MatchEndProps) {
   );
 
   return (
-    <main className="felt flex min-h-dvh flex-col items-center justify-center gap-8 px-4 py-10">
+    <main className="felt flex min-h-dvh flex-col items-center justify-center gap-8 px-4 py-safe">
       {youWon && <Confetti />}
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
