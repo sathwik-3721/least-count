@@ -41,6 +41,11 @@ export interface PlayerState {
   readonly name: string;
   /** Empty for eliminated players. */
   readonly hand: readonly Card[];
+  /**
+   * Cards in this player's hand that everyone knows about: ones they took from the open pile this
+   * round and haven't dropped since. Public information (shown in every PlayerView).
+   */
+  readonly knownCards: readonly Card[];
   /** Cumulative match score. */
   readonly score: number;
   readonly status: PlayerStatus;

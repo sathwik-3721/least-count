@@ -60,6 +60,7 @@ export function createMatch(setup: MatchSetup): GameState {
     id: p.id,
     name: p.name,
     hand: [],
+    knownCards: [],
     score: 0,
     status: 'active',
     reentriesUsed: 0,
@@ -107,7 +108,7 @@ function dealRound(
 
   return {
     config,
-    players: players.map((p) => ({ ...p, hand: hands.get(p.id) ?? [] })),
+    players: players.map((p) => ({ ...p, hand: hands.get(p.id) ?? [], knownCards: [] })),
     phase: 'AWAITING_ACTION',
     currentPlayerId: dealOrder[0]!,
     round,
@@ -252,6 +253,7 @@ function drop(state: GameState, playerId: PlayerId, cardIds: readonly string[]):
     players: replacePlayer(state.players, playerId, (p) => ({
       ...p,
       hand: p.hand.filter((c) => !dropSet.has(c.id)),
+      knownCards: p.knownCards.filter((c) => !dropSet.has(c.id)),
     })),
     round: { ...state.round, openPile: [...state.round.openPile, { playerId, cards: dropped }] },
   };
@@ -293,7 +295,11 @@ function drawOpen(state: GameState, playerId: PlayerId, cardId: string): ActionR
   ];
   const next: GameState = {
     ...state,
-    players: replacePlayer(state.players, playerId, (p) => ({ ...p, hand: [...p.hand, card] })),
+    players: replacePlayer(state.players, playerId, (p) => ({
+      ...p,
+      hand: [...p.hand, card],
+      knownCards: [...p.knownCards, card], // everyone saw this card go into the hand
+    })),
     round: { ...state.round, openPile },
   };
   return ok(endTurn(next));
@@ -388,6 +394,12 @@ function finishMatch(state: GameState): GameState {
 function canMatchContinue(state: GameState): boolean {
   const active = state.players.filter((p) => p.status === 'active').length;
   return active > 1 || state.players.some((p) => canReenter(state, p));
+}
+
+/** Whether `playerId` may send REENTER right now (between rounds, eliminated, re-entry left). */
+export function canPlayerReenter(state: GameState, playerId: PlayerId): boolean {
+  const player = state.players.find((p) => p.id === playerId);
+  return state.phase === 'ROUND_END' && player !== undefined && canReenter(state, player);
 }
 
 function canReenter(state: GameState, player: PlayerState): boolean {

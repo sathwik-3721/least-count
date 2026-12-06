@@ -1,5 +1,5 @@
 import { handTotal } from './AutoScoreEngine';
-import { canShow, getPickableCards, getPlayer } from './LeastCountEngine';
+import { canPlayerReenter, canShow, getPickableCards, getPlayer } from './LeastCountEngine';
 import type { RuleConfig } from './RuleConfig';
 import type {
   Card,
@@ -16,6 +16,8 @@ export interface PublicPlayer {
   readonly id: PlayerId;
   readonly name: string;
   readonly cardCount: number;
+  /** Cards everyone saw this player take from the open pile and that they still hold. */
+  readonly knownCards: readonly Card[];
   readonly score: number;
   readonly status: PlayerStatus;
   readonly reentriesUsed: number;
@@ -38,6 +40,8 @@ export interface PlayerView {
   readonly hand: readonly Card[];
   readonly handTotal: number;
   readonly canShow: boolean;
+  /** True between rounds if you are eliminated and may still re-enter. */
+  readonly canReenter: boolean;
   /** Cards you may take in AWAITING_DRAW (empty otherwise, or when it isn't your turn). */
   readonly pickableCards: readonly Card[];
   readonly closedCount: number;
@@ -64,6 +68,7 @@ export function getPlayerView(state: GameState, playerId: PlayerId): PlayerView 
       id: p.id,
       name: p.name,
       cardCount: p.hand.length,
+      knownCards: p.knownCards,
       score: p.score,
       status: p.status,
       reentriesUsed: p.reentriesUsed,
@@ -71,6 +76,7 @@ export function getPlayerView(state: GameState, playerId: PlayerId): PlayerView 
     hand: me.hand,
     handTotal: handTotal(me.hand, state.round.openJoker, state.config),
     canShow: canShow(state, playerId),
+    canReenter: canPlayerReenter(state, playerId),
     pickableCards: isMyTurn ? getPickableCards(state) : [],
     closedCount: state.round.closedPile.length,
     openPile: state.round.openPile,

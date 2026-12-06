@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { rankKey } from './deck';
 import { applyAction, canShow, createMatch, getPickableCards } from './LeastCountEngine';
-import { MAX_REENTRIES, RULE_OPTIONS, type RuleConfig } from './RuleConfig';
+import { MAX_REENTRIES } from './RuleConfig';
 import { randomInt, seedRng, type RngState } from './rng';
-import { allCardIds } from './testing';
+import { allCardIds, findViolation, randomConfig } from './testing';
 import type { Action, GameState } from './types';
 
 /** Picks a random legal action. Uses the seeded RNG so failures are reproducible. */
@@ -46,52 +46,6 @@ function randomAction(state: GameState, rng: RngState): [Action, RngState] {
   const sameRank = hand.filter((c) => rankKey(c) === rankKey(first));
   const cardIds = roll(2) === 0 ? sameRank.map((c) => c.id) : [first.id];
   return [{ type: 'DROP', playerId, cardIds }, rng];
-}
-
-function randomConfig(rng: RngState): [Partial<RuleConfig>, RngState] {
-  const config: Record<string, unknown> = {};
-  for (const [key, options] of Object.entries(RULE_OPTIONS)) {
-    let i: number;
-    [i, rng] = randomInt(rng, options.length);
-    config[key] = options[i];
-  }
-  return [config as Partial<RuleConfig>, rng];
-}
-
-/**
- * Checked after every action, so it uses plain checks instead of `expect` (which is far too slow
- * for ~1M calls). Returns a description of the first broken invariant, or null.
- */
-function findViolation(state: GameState, expectedIds: Set<string>): string | null {
-  // No card is ever lost or duplicated.
-  const ids = allCardIds(state);
-  if (ids.length !== expectedIds.size) return `card count ${ids.length} ≠ ${expectedIds.size}`;
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (seen.has(id)) return `duplicate card ${id}`;
-    if (!expectedIds.has(id)) return `unknown card ${id}`;
-    seen.add(id);
-  }
-
-  // Every open-pile group is non-empty and single-rank.
-  for (const g of state.round.openPile) {
-    if (g.cards.length === 0) return 'empty open-pile group';
-    const key = rankKey(g.cards[0]!);
-    if (g.cards.some((c) => rankKey(c) !== key)) return 'mixed-rank open-pile group';
-  }
-
-  const active = state.players.filter((p) => p.status === 'active');
-  if (state.phase === 'AWAITING_ACTION' || state.phase === 'AWAITING_DRAW') {
-    if (!active.some((p) => p.id === state.currentPlayerId)) return 'current player is not active';
-    if (active.length < 2) return 'play continues with fewer than 2 active players';
-  }
-  if (state.phase !== 'MATCH_END') {
-    const over = active.find((p) => p.score >= state.config.eliminationScore);
-    if (over) return `${over.id} is active at ${over.score}`;
-  } else if (active.length !== 1 || state.winnerId !== active[0]!.id) {
-    return 'match ended without exactly one active winner';
-  }
-  return null;
 }
 
 /** Plays a whole match with random legal moves. Returns the action log and final state. */

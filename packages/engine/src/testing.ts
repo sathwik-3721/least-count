@@ -1,5 +1,8 @@
 // Test helpers. Not exported from index.ts.
-import { DEFAULT_RULES, type RuleConfig } from './RuleConfig';
+import { rankKey } from './deck';
+import { DEFAULT_RULES, RULE_OPTIONS, type RuleConfig } from './RuleConfig';
+import { BOT_LEVELS, type BotLevel } from './BotPlayer';
+import { randomInt, seedRng, type RngState } from './rng';
 import type {
   Card,
   DropGroup,
@@ -49,19 +52,26 @@ export interface Scenario {
   reentriesUsed?: Record<PlayerId, number>;
   dealerId?: PlayerId;
   turnNumber?: number;
+  /** Labels of cards in each hand that everyone knows (as if picked from the open pile). */
+  known?: Record<PlayerId, string[]>;
 }
 
 /** Builds an exact mid-round state, for rule tests that need specific hands. */
 export function scenario(s: Scenario): GameState {
   const ids = Object.keys(s.hands);
-  const players: PlayerState[] = ids.map((id) => ({
-    id,
-    name: id.toUpperCase(),
-    hand: cards(...s.hands[id]!),
-    score: s.scores?.[id] ?? 0,
-    status: s.eliminated?.includes(id) ? 'eliminated' : 'active',
-    reentriesUsed: s.reentriesUsed?.[id] ?? 0,
-  }));
+  const players: PlayerState[] = ids.map((id) => {
+    const hand = cards(...s.hands[id]!);
+    const knownIds = new Set(idsOf(hand, ...(s.known?.[id] ?? [])));
+    return {
+      id,
+      name: id.toUpperCase(),
+      hand,
+      knownCards: hand.filter((c) => knownIds.has(c.id)),
+      score: s.scores?.[id] ?? 0,
+      status: s.eliminated?.includes(id) ? 'eliminated' : 'active',
+      reentriesUsed: s.reentriesUsed?.[id] ?? 0,
+    };
+  });
   const openPile: DropGroup[] = (s.openPile ?? [[null, ['2C']]]).map(([playerId, labels]) => ({
     playerId,
     cards: cards(...labels),
@@ -117,4 +127,66 @@ export function idsOf(hand: readonly Card[], ...labels: string[]): string[] {
     remaining.splice(i, 1, '');
     return pool[i]!.id;
   });
+}
+
+export function randomConfig(rng: RngState): [Partial<RuleConfig>, RngState] {
+  const config: Record<string, unknown> = {};
+  for (const [key, options] of Object.entries(RULE_OPTIONS)) {
+    let i: number;
+    [i, rng] = randomInt(rng, options.length);
+    config[key] = options[i];
+  }
+  return [config as Partial<RuleConfig>, rng];
+}
+
+/**
+ * Checked after every action, so it uses plain checks instead of `expect` (which is far too slow
+ * for ~1M calls). Returns a description of the first broken invariant, or null.
+ */
+export function findViolation(state: GameState, expectedIds: Set<string>): string | null {
+  // No card is ever lost or duplicated.
+  const ids = allCardIds(state);
+  if (ids.length !== expectedIds.size) return `card count ${ids.length} ≠ ${expectedIds.size}`;
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) return `duplicate card ${id}`;
+    if (!expectedIds.has(id)) return `unknown card ${id}`;
+    seen.add(id);
+  }
+
+  // Every open-pile group is non-empty and single-rank.
+  for (const g of state.round.openPile) {
+    if (g.cards.length === 0) return 'empty open-pile group';
+    const key = rankKey(g.cards[0]!);
+    if (g.cards.some((c) => rankKey(c) !== key)) return 'mixed-rank open-pile group';
+  }
+
+  const active = state.players.filter((p) => p.status === 'active');
+  if (state.phase === 'AWAITING_ACTION' || state.phase === 'AWAITING_DRAW') {
+    if (!active.some((p) => p.id === state.currentPlayerId)) return 'current player is not active';
+    if (active.length < 2) return 'play continues with fewer than 2 active players';
+  }
+  if (state.phase !== 'MATCH_END') {
+    const over = active.find((p) => p.score >= state.config.eliminationScore);
+    if (over) return `${over.id} is active at ${over.score}`;
+  } else if (active.length !== 1 || state.winnerId !== active[0]!.id) {
+    return 'match ended without exactly one active winner';
+  }
+  return null;
+}
+
+/** A random table for bot simulations: 2–8 bots of random levels with random host settings. */
+export function randomTable(seed: number): {
+  bots: { id: string; level: BotLevel }[];
+  config: Partial<RuleConfig>;
+} {
+  const [count, afterCount] = randomInt(seedRng(seed * 104729 + 7), 7);
+  let rng = afterCount;
+  const bots = Array.from({ length: count + 2 }, (_, i) => {
+    let level: number;
+    [level, rng] = randomInt(rng, BOT_LEVELS.length);
+    return { id: `bot${i}`, level: BOT_LEVELS[level]! };
+  });
+  const [config] = randomConfig(rng);
+  return { bots, config };
 }
