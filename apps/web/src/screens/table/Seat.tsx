@@ -1,5 +1,13 @@
 import type { BotLevel, PublicPlayer } from '@least-count/engine';
-import { AlertIcon, BotIcon, Card, ClockIcon } from '../../ui';
+import {
+  AlertIcon,
+  AnimatedNumber,
+  BotIcon,
+  Card,
+  ClockIcon,
+  ThinkingDots,
+  TimerRing,
+} from '../../ui';
 
 export interface SeatProps {
   player: PublicPlayer;
@@ -13,6 +21,10 @@ export interface SeatProps {
   isWild: (card: PublicPlayer['knownCards'][number]) => boolean;
   /** Online only: the player's connection dropped, or a bot is playing for them. */
   note?: 'offline' | 'standIn' | null | undefined;
+  /** The turn timer as a fraction (1 → 0), for the ring round the avatar. */
+  timerFraction?: number | null | undefined;
+  /** Width classes; the mobile row sizes seats to fit, the oval uses a fixed width. */
+  className?: string;
 }
 
 const LEVEL_SHORT: Record<BotLevel, string> = { easy: 'Easy', medium: 'Med', hard: 'Hard' };
@@ -28,6 +40,8 @@ export function Seat({
   fourColor,
   isWild,
   note = null,
+  timerFraction = null,
+  className = 'w-[6.5rem] sm:w-32',
 }: SeatProps) {
   const out = player.status === 'eliminated';
   const danger = !out && player.score >= eliminationScore * 0.8;
@@ -35,21 +49,31 @@ export function Seat({
   return (
     <div
       aria-label={`${player.name}${isTurn ? ', playing now' : ''}${out ? ', out' : ''}${note === 'offline' ? ', offline' : note === 'standIn' ? ', a bot is playing for them' : ''}: ${player.cardCount} cards, ${player.score} points`}
-      className={`relative flex w-[6.5rem] flex-col items-center gap-1 rounded-2xl border bg-panel/90 px-2 py-2 transition-shadow duration-300 sm:w-32 ${
-        isTurn ? 'border-primary shadow-glow-primary' : 'border-panel-border'
+      className={`relative flex flex-col items-center gap-1 rounded-2xl border bg-panel/90 px-2 py-2 transition-[box-shadow,border-color,scale,opacity] duration-200 ease-out ${className} ${
+        isTurn ? 'scale-[1.04] border-primary shadow-glow-primary' : 'border-panel-border'
       } ${out ? 'opacity-55' : ''}`}
     >
       <div className="flex w-full items-center gap-1.5">
-        <span
-          aria-hidden
-          className={`grid size-7 shrink-0 place-items-center rounded-full font-display text-sm font-extrabold ${
-            isTurn ? 'bg-primary text-on-primary' : 'bg-panel-raised text-text'
-          }`}
-        >
-          {player.name[0]?.toUpperCase()}
+        <span aria-hidden className="relative grid size-7 shrink-0 place-items-center">
+          <span
+            className={`grid size-7 place-items-center rounded-full font-display text-sm font-extrabold transition-colors duration-200 ${
+              isTurn ? 'bg-primary text-on-primary' : 'bg-panel-raised text-text'
+            }`}
+          >
+            {player.name[0]?.toUpperCase()}
+          </span>
+          {isTurn && timerFraction !== null && (
+            <TimerRing
+              fraction={timerFraction}
+              urgent={secondsLeft !== null && secondsLeft <= 5}
+              className="absolute -inset-1 size-9"
+            />
+          )}
         </span>
-        <span className="min-w-0 flex-1 truncate text-left text-sm font-semibold">
-          {player.name}
+        <span className="flex min-w-0 flex-1 flex-col text-left leading-tight">
+          {/* Names wrap to a second line before they're cut off. */}
+          <span className="line-clamp-2 text-sm font-semibold break-words">{player.name}</span>
+          {isTurn && <ThinkingDots className="mt-0.5 text-primary" />}
         </span>
         {isDealer && (
           <span
@@ -70,7 +94,7 @@ export function Seat({
         )}
         <span className={danger ? 'font-bold text-danger' : 'font-semibold text-text'}>
           {danger && <AlertIcon className="mr-0.5 inline" />}
-          {player.score}
+          <AnimatedNumber value={player.score} />
         </span>
       </div>
 

@@ -14,6 +14,8 @@ export interface CardProps {
   wild?: boolean;
   /** Raised with a mint outline, for multi-select in the hand. */
   selected?: boolean;
+  /** Set false when the parent animates the raise itself (the hand does, with a spring). */
+  lift?: boolean;
   /** Clubs green and diamonds blue (a per-player setting). */
   fourColor?: boolean;
   size?: CardSize;
@@ -37,6 +39,7 @@ export function Card({
   faceDown = false,
   wild = false,
   selected = false,
+  lift = true,
   fourColor = false,
   size = 'md',
   className = '',
@@ -53,7 +56,7 @@ export function Card({
       viewBox="0 0 100 140"
       role="img"
       aria-label={cardAccessibleName(showBack ? undefined : card, wild)}
-      className={`aspect-[5/7] h-auto shrink-0 rounded-[8%/5.7%] transition-transform duration-150 ${SIZES[size]} ${glow} ${selected ? '-translate-y-3' : ''} ${className}`}
+      className={`aspect-[5/7] h-auto shrink-0 rounded-[8%/5.7%] transition-[transform,box-shadow] duration-150 ease-out ${SIZES[size]} ${glow} ${selected && lift ? '-translate-y-3' : ''} ${className}`}
     >
       {showBack ? <CardBack /> : <CardFace card={card} wild={wild} fourColor={fourColor} />}
     </svg>

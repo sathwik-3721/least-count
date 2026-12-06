@@ -4,16 +4,22 @@ import css from '../index.css?raw';
 import { CONTRAST_PAIRS, contrastRatio, parseThemeColors } from '../theme/contrast';
 import {
   AlertIcon,
+  AnimatedNumber,
   BotIcon,
   Button,
   Card,
   CheckIcon,
   ClockIcon,
   CrownIcon,
+  HoldButton,
   Modal,
   Panel,
   Pill,
+  Segmented,
+  Spinner,
   StarIcon,
+  ThinkingDots,
+  TimerRing,
 } from '../ui';
 
 /** Design-system preview (open #/preview). Renders every token and component in every state. */
@@ -21,6 +27,9 @@ export default function Preview() {
   const [fourColor, setFourColor] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>(['0-S7']);
+  const [score, setScore] = useState(42);
+  const [held, setHeld] = useState(0);
+  const [level, setLevel] = useState<'easy' | 'medium' | 'hard'>('medium');
 
   const deck = buildDeck(1);
   const find = (suit: Suit, rank: Rank) =>
@@ -218,6 +227,55 @@ export default function Preview() {
             </Pill>
           </div>
         </Modal>
+      </Section>
+
+      <Section title="Motion and feedback">
+        <Panel className="flex flex-col gap-6">
+          <Row>
+            <Labeled label="Press and hold (0.75 s)">
+              <HoldButton onConfirm={() => setHeld((n) => n + 1)} aria-label="Hold to confirm">
+                Hold to Show
+              </HoldButton>
+            </Labeled>
+            <Labeled label={`Confirmed ${held}×`}>
+              <span className="numeric text-2xl font-bold">{held}</span>
+            </Labeled>
+            <Labeled label="Counts to a new value">
+              <button
+                type="button"
+                onClick={() => setScore((s) => s + 25)}
+                className="cursor-pointer rounded-xl bg-panel-raised px-4 py-2 transition-transform duration-150 ease-out active:scale-[0.97]"
+              >
+                <AnimatedNumber value={score} className="text-2xl font-bold" /> +25
+              </button>
+            </Labeled>
+          </Row>
+          <Row>
+            {[1, 0.6, 0.25].map((f) => (
+              <Labeled key={f} label={`Timer ${Math.round(f * 100)}%`}>
+                <TimerRing fraction={f} urgent={f < 0.3} className="size-10" />
+              </Labeled>
+            ))}
+            <Labeled label="Connecting">
+              <Spinner />
+            </Labeled>
+            <Labeled label="Thinking">
+              <ThinkingDots className="text-primary" />
+            </Labeled>
+          </Row>
+          <Segmented
+            label="Sliding selection"
+            value={level}
+            options={[
+              { value: 'easy', label: 'Easy' },
+              { value: 'medium', label: 'Medium' },
+              { value: 'hard', label: 'Hard' },
+            ]}
+            onChange={setLevel}
+            className="max-w-sm"
+          />
+          <div className="felt felt-rail h-24 rounded-[2rem]" aria-label="Table felt with rail" />
+        </Panel>
       </Section>
 
       <Section title="Type">

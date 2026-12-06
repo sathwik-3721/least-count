@@ -1,4 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
+import { motion } from 'motion/react';
 
 export interface SegmentedProps<T> {
   label: string;
@@ -11,7 +12,10 @@ export interface SegmentedProps<T> {
   className?: string;
 }
 
-/** A row of mutually exclusive options (a radio group), with arrow-key navigation. */
+/**
+ * A row of mutually exclusive options (a radio group), with arrow-key navigation. The selected
+ * pill slides between options (a shared layoutId per group), so you see the choice move.
+ */
 export function Segmented<T>({
   label,
   hideLabel = false,
@@ -22,6 +26,7 @@ export function Segmented<T>({
   className = '',
 }: SegmentedProps<T>) {
   const labelId = useId();
+  const thumbId = useId();
   const selectedIndex = options.findIndex((o) => o.value === value);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -56,11 +61,19 @@ export function Segmented<T>({
               tabIndex={checked || (selectedIndex < 0 && i === 0) ? 0 : -1}
               disabled={disabled}
               onClick={() => onChange(option.value)}
-              className={`numeric min-h-11 flex-1 cursor-pointer rounded-lg px-2 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                checked ? 'bg-primary text-on-primary' : 'text-text hover:bg-panel-raised'
+              className={`numeric relative min-h-11 flex-1 cursor-pointer rounded-lg px-2 text-sm font-semibold whitespace-nowrap transition-[color,background-color,transform] duration-150 ease-out enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${
+                checked ? 'text-on-primary' : 'text-text hover:bg-panel-raised'
               }`}
             >
-              {option.label}
+              {checked && (
+                <motion.span
+                  layoutId={thumbId}
+                  aria-hidden
+                  className="absolute inset-0 rounded-lg bg-primary"
+                  transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
+                />
+              )}
+              <span className="relative">{option.label}</span>
             </button>
           );
         })}

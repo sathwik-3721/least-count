@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   BOT_LEVELS,
   MAX_PLAYERS,
@@ -83,8 +84,21 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => void share()} icon={copied ? <CheckIcon /> : undefined}>
-            {copied ? 'Link copied' : 'Invite'}
+          <Button onClick={() => void share()} className={copied ? 'border-valid text-valid' : ''}>
+            {/* The label morphs (with a little blur) instead of blinking between states. */}
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.span
+                key={copied ? 'copied' : 'invite'}
+                initial={{ opacity: 0, filter: 'blur(2px)', scale: 0.96 }}
+                animate={{ opacity: 1, filter: 'blur(0px)', scale: 1 }}
+                exit={{ opacity: 0, filter: 'blur(2px)', scale: 0.96 }}
+                transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                className="flex items-center gap-2"
+              >
+                {copied && <CheckIcon />}
+                {copied ? 'Link copied' : 'Invite'}
+              </motion.span>
+            </AnimatePresence>
           </Button>
           <Button variant="ghost" onClick={() => void online.leave()}>
             Leave
@@ -106,17 +120,19 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
           </span>
         </div>
         <ul className="flex flex-col gap-2">
-          {room.seats.map((seat) => (
-            <SeatRow
-              key={seat.id}
-              seat={seat}
-              room={room}
-              isHost={isHost}
-              onLevel={(level) => void run(online.setBotLevel(seat.id, level))}
-              onKick={() => void run(online.kick(seat.id))}
-              onMakeHost={() => void run(online.transferHost(seat.id))}
-            />
-          ))}
+          <AnimatePresence initial={false}>
+            {room.seats.map((seat) => (
+              <SeatRow
+                key={seat.id}
+                seat={seat}
+                room={room}
+                isHost={isHost}
+                onLevel={(level) => void run(online.setBotLevel(seat.id, level))}
+                onKick={() => void run(online.kick(seat.id))}
+                onMakeHost={() => void run(online.transferHost(seat.id))}
+              />
+            ))}
+          </AnimatePresence>
         </ul>
         {isHost && (
           <div className="flex flex-wrap items-end gap-2">
@@ -226,7 +242,14 @@ function SeatRow({
   const seatIsHost = seat.id === room.hostId;
 
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-xl bg-panel-raised px-3 py-2">
+    <motion.li
+      layout="position"
+      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15 } }}
+      transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+      className="flex flex-wrap items-center gap-2 rounded-xl bg-panel-raised px-3 py-2"
+    >
       <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
         {seat.kind === 'bot' ? (
           <BotIcon className="shrink-0 text-text-muted" title="Bot" />
@@ -269,11 +292,11 @@ function SeatRow({
           type="button"
           aria-label={`Remove ${seat.name}`}
           onClick={onKick}
-          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted hover:bg-panel hover:text-text"
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-panel hover:text-text active:scale-[0.97]"
         >
           <CloseIcon />
         </button>
       )}
-    </li>
+    </motion.li>
   );
 }

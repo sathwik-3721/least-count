@@ -1,6 +1,8 @@
 import {
+  cardLabel,
   isWild,
   rankKey,
+  rankLabel,
   type Card,
   type PlayerId,
   type PlayerView,
@@ -35,6 +37,40 @@ export function isMatchingSelection(view: PlayerView, cards: readonly Card[]): b
     top.playerId !== null &&
     rankKey(top.cards[0]!) === rankKey(first)
   );
+}
+
+/** What the Drop button says for this selection, and whether it's a matching drop. */
+export function dropLabel(
+  view: PlayerView,
+  cards: readonly Card[],
+): { text: string; matching: boolean } {
+  const first = cards[0];
+  if (!first) return { text: 'Select cards to drop', matching: false };
+  const what =
+    cards.length === 1
+      ? cardLabel(first)
+      : `${cards.length} × ${first.kind === 'joker' ? 'Joker' : rankLabel(first.rank)}`;
+  return isMatchingSelection(view, cards)
+    ? { text: `Match ${what} · no draw`, matching: true }
+    : { text: `Drop ${what}`, matching: false };
+}
+
+/** Cards in the hand of the same rank as the current selection, not yet picked. */
+export function sameRankIds(hand: readonly Card[], selected: readonly Card[]): Set<string> {
+  const first = selected[0];
+  if (!first) return new Set();
+  const picked = new Set(selected.map((c) => c.id));
+  return new Set(
+    hand.filter((c) => !picked.has(c.id) && rankKey(c) === rankKey(first)).map((c) => c.id),
+  );
+}
+
+/**
+ * Show needs a press-and-hold when there's no Show limit and the hand is over 10: a Bad Show is
+ * likely there, so a stray tap shouldn't call it.
+ */
+export function showNeedsHold(view: PlayerView): boolean {
+  return view.config.showLimit === 'any' && view.handTotal > 10;
 }
 
 /**
