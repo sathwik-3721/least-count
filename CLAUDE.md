@@ -8,9 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Git workflow
 
-- Each phase is built on its own branch created from `main`: `chore/scaffold` (Phase 0), `feat/engine-core`, `feat/bots`, `feat/design-system`, `feat/solo-table`, `feat/multiplayer`, `chore/polish-deploy`.
+- All development happens directly on the `dev` branch. There are no per-phase branches. `dev` is merged into `main` only once, after **all** phases are done. Don't sync `dev` with `main` between phases.
 - **Claude may only check out and create branches.** Never run `git add`, `git commit`, or `git push`; the user does those.
-- At the end of every phase, update this file (commands, architecture, status).
+- At the end of every phase, update this file (commands, architecture, status), then stop and wait for the user before starting the next phase.
 
 ## Commands (run from the repo root; Node ≥ 20, npm workspaces)
 
@@ -24,6 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | One project | `npx vitest run --project engine` |
 | One test by name | `npx vitest run -t "health check"` |
 | Lint / format | `npm run lint` / `npm run format` (Markdown is excluded from Prettier) |
+| Bot simulation (1,000 random tables + win-rate table, ~1 min) | `npm run sim -w @least-count/engine [matches]` |
 
 ## Architecture
 
@@ -40,7 +41,31 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **TypeScript is strict** (`tsconfig.base.json`), including `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, and `verbatimModuleSyntax` (so use `import type` for types). Each workspace has its own `tsconfig.json` and is typechecked with `tsc` (no emit).
 - **Tailwind v4** is configured in CSS, not in a `tailwind.config` file. Design tokens will go in an `@theme` block in `apps/web/src/index.css` (Phase 3).
 
+### How the engine works (`packages/engine/src`)
+
+- **Reducer:** `applyAction(state, action)` in `LeastCountEngine.ts` returns `{ ok: true, state }` or `{ ok: false, error: { code, message } }`. It never throws for an illegal move, and it never mutates the input. `createMatch()` throws `RangeError` only for a bad setup (player count, duplicate ids, invalid config).
+- **State** (`types.ts`) is plain serializable data. `GameState` holds everything, including the RNG state (`rngState`), so a seed plus the action list replays a match exactly.
+  - Pile order: in `closedPile` and `openPile`, the **last** element is the top.
+  - `openPile` is a list of `DropGroup`s, one per drop, each holding all the cards one player dropped that turn. The dealer's start card is the group with `playerId: null`.
+  - These groups drive two rules. A **matching drop** compares against the top group (never the start card). The **pickable cards** are the group just below the current player's own drop.
+- **Phases:** `AWAITING_ACTION` (Show or Drop) → `AWAITING_DRAW` (only after a non-matching drop) → next player. Show → `ROUND_END` → `NEXT_ROUND` deals again → eventually `MATCH_END`. There's no `LOBBY` phase; rooms are the server's job (Phase 5).
+- **Reshuffle** happens eagerly in `endTurn()`: as soon as the closed pile is empty, every open group except the top one is shuffled into a new closed pile.
+- **Scoring** (`AutoScoreEngine.ts`) is pure functions: `cardValue`, `handTotal`, `isWild`, `isWithinShowLimit`, and `scoreShow`. The engine applies the points, elimination and re-entry.
+- **Never send `GameState` to a client.** `getPlayerView(state, playerId)` in `PlayerView.ts` is the only thing the server may send. It leaves out other players' cards, the closed pile's order and `rngState`. It does include each player's `knownCards`: cards they took from the open pile and still hold, which everyone saw.
+- **Bots** (`BotPlayer.ts`): `chooseBotAction(view, level, rng)` takes a `PlayerView`, never a `GameState`, so bots can't cheat. It returns `null` when the bot has nothing to do. Bots never send `TIMEOUT` or `NEXT_ROUND`; whoever runs the game (server or solo UI) does that, and adds the "thinking" delay.
+  - The level behaviour and tuning constants are documented at the top of the file.
+  - Every level has a **stall breaker** (`STALL_TURNS`): after 30 turns per player in one round, the bot calls Show whenever allowed and always draws from the closed pile. Without it, two careful bots can trade the same low cards forever.
+  - If you change bot logic, rerun `npm run sim` and check the win-rate table still ranks Hard > Medium > Easy.
+- **Simulation:** `runBotMatch()` (`simulation.ts`) plays a whole bot-only match the same way the server will, and is deterministic for a seed. Bots get their own RNG stream (seed ^ constant), so their decisions never change how cards are dealt.
+- **Host settings:** `RuleConfig.ts` lists them, with `RULE_OPTIONS` (the allowed values, for UI selectors), `DEFAULT_RULES` and `resolveRuleConfig()` (validates untrusted input).
+- **Tests:** they sit next to the code.
+  - `testing.ts` (not exported from the package) builds exact mid-round states from card labels, e.g. `scenario({ hands: { a: ['4S', 'KH'], b: ['JK'] }, known: { b: ['JK'] } })`. It also holds `findViolation()` (the invariant checker), `randomConfig()` and `randomTable()`.
+  - `invariants.test.ts` plays random legal moves; `simulation.test.ts` plays 150 bot-only tables. Both check after every action that no card is lost or duplicated, and that a seed replays identically.
+  - Per-action checks use plain code, not `expect`, which is far too slow at around a million calls.
+
 ## Status
 
-- **Phase 0 (scaffold): done** on `chore/scaffold`, not yet committed. The engine exports only `ENGINE_VERSION`, the server only answers `GET /health`, and the web app is a placeholder page.
-- **Next: Phase 1, `feat/engine-core`.**
+- **Phase 0 (scaffold): done.**
+- **Phase 1 (engine core): done.**
+- **Phase 2 (bots): done** on `dev`, not yet committed. 128 tests pass.
+- **Next: Phase 3 (design system):** color and font tokens in `apps/web/src/index.css`, the SVG `<Card>`, and the basic components.
