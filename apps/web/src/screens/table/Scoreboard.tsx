@@ -5,14 +5,25 @@ import { RULE_FIELDS } from '../../game/rules';
 import { logText } from '../../game/view';
 import { AlertIcon, AnimatedNumber, EASE_OUT } from '../../ui';
 
+export interface ScoreboardProps {
+  view: PlayerView;
+  log: readonly LogEntry[];
+  /**
+   * `drawer`: fills a fixed-height column (desktop). Scores and House rules always show, and
+   * Moves takes whatever height is left, scrolling inside itself.
+   * `sheet`: inside a modal (phones), where Moves gets a fixed height instead.
+   */
+  layout?: 'drawer' | 'sheet';
+}
+
 /** Scores, the recent-moves log and the house rules. A drawer on desktop, a modal on mobile. */
-export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogEntry[] }) {
+export function Scoreboard({ view, log, layout = 'sheet' }: ScoreboardProps) {
   const limit = view.config.eliminationScore;
-  const playing = view.phase === 'AWAITING_ACTION' || view.phase === 'AWAITING_DRAW';
+  const drawer = layout === 'drawer';
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-5 ${drawer ? 'h-full min-h-0' : ''}`}>
+      <section className="flex shrink-0 flex-col gap-2">
         <h3 className="text-lg">
           Scores{' '}
           <span className="numeric text-sm font-normal text-text-muted">· out at {limit}</span>
@@ -44,9 +55,11 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
         </ul>
       </section>
 
-      <section className="flex flex-col gap-2">
+      <section className={`flex flex-col gap-2 ${drawer ? 'min-h-24 flex-1' : ''}`}>
         <h3 className="text-lg">Moves</h3>
-        <ol className="flex max-h-64 flex-col gap-1 overflow-y-auto text-sm">
+        <ol
+          className={`scroll-fade flex flex-col gap-1 overflow-y-auto pb-4 text-sm [scrollbar-gutter:stable] ${drawer ? 'min-h-0 flex-1' : 'max-h-48'}`}
+        >
           <AnimatePresence initial={false}>
             {[...log]
               .reverse()
@@ -78,18 +91,10 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
         </ol>
       </section>
 
-      {/* Folded away during play, so Scores and Moves get the room; open between rounds. */}
-      <details open={!playing} className="group flex flex-col gap-2">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg text-lg font-display font-extrabold tracking-tight [&::-webkit-details-marker]:hidden">
-          House rules
-          <span
-            aria-hidden
-            className="text-sm text-text-muted transition-transform duration-200 ease-out group-open:rotate-180"
-          >
-            ▾
-          </span>
-        </summary>
-        <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+      {/* Always visible: what the table is playing with matters every turn. */}
+      <section className="flex shrink-0 flex-col gap-2 border-t border-panel-border pt-4">
+        <h3 className="text-lg">House rules</h3>
+        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
           {RULE_FIELDS.map((field) => (
             <div key={field.key} className="contents">
               <dt className="text-text-muted">{field.label}</dt>
@@ -99,7 +104,7 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
             </div>
           ))}
         </dl>
-      </details>
+      </section>
     </div>
   );
 }

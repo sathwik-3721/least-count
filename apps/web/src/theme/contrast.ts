@@ -58,6 +58,7 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   ...text('bg', ['valid'], 'Take badge, same-rank hint, match drop-zone label'),
   ...ui('primary', ['panel-border'], 'turn timer ring on its track'),
   ...ui('danger', ['panel-border'], 'turn timer ring in the last seconds'),
+  ...ui('text-muted', ['panel', 'panel-raised', 'bg'], 'scrollbar thumb on hover'),
   ...text('suit-black', ['card-face'], 'spades and clubs'),
   ...text('suit-red', ['card-face'], 'hearts and diamonds'),
   ...text('suit-club-4c', ['card-face'], 'four-color clubs'),
