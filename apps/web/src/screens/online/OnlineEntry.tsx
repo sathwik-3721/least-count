@@ -5,6 +5,7 @@ import {
   type Ack,
   type RemovedReason,
 } from '@least-count/protocol';
+import { useNow } from '../../game/useNow';
 import { AlertIcon, Button, Panel, Pill, Spinner } from '../../ui';
 
 export interface OnlineEntryProps {
@@ -37,6 +38,11 @@ export function OnlineEntry({
   const [code, setCode] = useState(initialCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The free server host sleeps when idle, and waking it takes up to a minute. Say so once the
+  // wait gets long, so a slow first connection doesn't look broken.
+  const [openedAt] = useState(() => Date.now());
+  const now = useNow(!connected, 1000);
+  const waking = !connected && now - openedAt > 5000;
 
   async function run(request: () => Promise<Ack>) {
     setBusy(true);
@@ -65,7 +71,9 @@ export function OnlineEntry({
       {!connected && (
         <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
           <Spinner />
-          Connecting to the server…
+          {waking
+            ? 'The server is waking up. The first visit can take up to a minute.'
+            : 'Connecting to the server…'}
         </p>
       )}
 

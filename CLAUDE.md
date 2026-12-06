@@ -30,6 +30,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Bot simulation (1,000 random tables + win-rate table, ~1 min) | `npm run sim -w @least-count/engine [matches]` |
 | Networked smoke test: 3 players and a bot play a full match against a running server (~3 min) | `npm run dev`, then `npm run smoke -w @least-count/server [url]` (default `http://localhost:5173`) |
 | Open the dev site to phones on your network | `npm run dev -w @least-count/web -- --host` (Socket.io is proxied, so only port 5173 is needed) |
+| Deploy (server to Render, then web to Cloudflare Pages) | `npm run deploy -- [all\|server\|web] [--skip-checks] [--smoke] [--force]`; needs `.env.deploy` (see Deploy below) |
 
 ## Architecture
 
@@ -68,6 +69,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Easing tokens in `@theme`: `--ease-out` (entering, press feedback), `--ease-in-out` (moving on screen), `--ease-drawer`. The same curves and springs for Motion are in `ui/motion.ts` (`EASE_OUT`, `SPRING_UI`, `SPRING_SOFT`), along with `tilt()` (a stable per-card angle) and `fractionLeft()` (for timer rings and bars).
   - Every pressable thing scales to 0.97 on `:active`. Animate only `transform` and `opacity`, keep UI motion under 300 ms, and make exits faster than entrances.
   - `Modal` animates in CSS (`dialog.modal` in `index.css`, with `@starting-style`). `felt` is the cloth; add `felt-rail` for the table's padded edge.
+  - Scrollbars are themed globally in `index.css` (thin, `panel-border`, brighter on hover). `scroll-fade` fades a list's last line to hint there's more.
   - Reduced motion: the CSS rule stops keyframe loops but keeps short transitions. `Confetti` and `ShowReveal` skip themselves, and `AnimatedNumber` jumps straight to its value.
   - More components in `ui/`: `HoldButton` (press-and-hold; keyboard hold works, and assistive tech gets a two-step confirm), `AnimatedNumber`, `TimerRing`, `Spinner`, `ThinkingDots`, `Confetti`.
 - **Preview page:** `preview/Preview.tsx`, lazy-loaded at `#/preview`. It shows every token, card and component state, plus a live contrast table.
@@ -93,7 +95,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - `dropLabel()` (`game/view.ts`) gives the Drop button its text. `showNeedsHold()` turns Show into a hold when the limit is "any" and the hand is over 10.
 - **Show reveal:** `ShowReveal.tsx` plays for about 1.5 s before `RoundEndModal`. `TableView` tracks the last revealed round, so a refresh during round-end goes straight to the modal.
 - **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
-- **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`), with a scoreboard drawer on the right.
+- **Layout:** below `md`, opponents sit in a grid above a rounded felt (one row for up to 4, then two). From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`; seats near the top rise until their bottom edge is just inside the rim, so they clear the piles), with a scoreboard drawer on the right. In the drawer, Scores and House rules always show and Moves scrolls in the space left (`Scoreboard` `layout="drawer"`; the phone modal uses `"sheet"`).
 - **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
 - **Tests:**
   - `game/solo.test.ts` plays whole matches with the human seat on autopilot.
@@ -130,6 +132,17 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Differences come in as props: `nextRound` only for whoever may deal, `seatNotes` for offline players, and the `matchEnd` buttons.
 - **Invite links** are `#/join/CODE`. On start, `App.tsx` opens the online screens for an invite link, or when this tab has a saved room.
 - **Dev wiring:** Vite proxies `/socket.io` to the server on :3001, so the browser always talks to its own origin. In production, set `VITE_SERVER_URL` at build time and `CORS_ORIGINS` on the server.
+
+### Deploy
+
+- **Two hosts:** the web app is a static upload to **Cloudflare Pages** (project `least-count`). The game server is a **Render free web service** from `render.yaml` (Singapore, `/health` check, `autoDeploy: false`).
+- **`scripts/deploy.sh`** (`npm run deploy`) is the only way to ship.
+  - It refuses to run unless you're on a clean `main` that's up to date with `origin/main` (`--force` overrides). Then it runs typecheck, lint and tests.
+  - It deploys the server first, by POSTing Render's deploy hook and waiting on `/health`. Then it builds the web app with `VITE_SERVER_URL` baked in and uploads it with `npx wrangler@4 pages deploy`. Server first, so browsers never get a client the server doesn't understand yet.
+  - `--smoke` then plays a full match against production.
+- **Settings:** `.env.deploy` (git-ignored; copy `.env.deploy.example`) holds `SERVER_URL`, `RENDER_DEPLOY_HOOK` (a secret) and `PAGES_PROJECT`. Cloudflare auth is `npx wrangler login`, or `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`. On Render, `CORS_ORIGINS` must be the Pages URL.
+- **Free-tier sleep:** the server sleeps after ~15 min idle, and nothing keeps it awake on purpose (the game is played occasionally). The first visit then waits 30–60 s; the online entry screen says the server is waking up after 5 s. Open rooms are lost when it sleeps. Solo play never touches the server.
+- `apps/web/public/_headers` caches Vite's hashed `/assets/*` for a year. `ui/ErrorBoundary.tsx` (in `main.tsx`) shows a Reload screen instead of a blank page after a render crash.
 - **Dependencies:** the root `package.json` uses `overrides` to pin `ws` to ≥ 8.23.1. `socket.io-client`'s `engine.io-client` asks for a `ws` range with a known DoS bug. Run `npm audit` after changing Socket.io versions.
 
 ### How the engine works (`packages/engine/src`)
@@ -159,5 +172,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Phases 0–2 (scaffold, engine core, bots): done**, merged to `main`.
 - **Phases 3–4 (design system, solo table): done**, merged to `main`.
 - **Phase 5 (multiplayer): done**, merged to `dev`.
-- **Phase 6 (UI polish and game feel): done** on `feat/polish`, not yet committed. 192 tests pass, and `npm run smoke` played a full match. Not yet checked by hand in a browser (drag, hold-to-Show, the reveal, phone widths, reduced motion).
-- **Next:** Phase 7 (deploy): accessibility pass, loading and error states, deploy (web on Cloudflare Pages, server on a Render free web service; see plan.md §6). A `dev` → `main` PR for phases 5 and 6 comes before it.
+- **Phase 6 (UI polish and game feel): done**, merged to `main` (plus a follow-up fix: House rules always visible, themed scrollbars, seat placement).
+- **Phase 7 (deploy): code done** on `feat/deploy`, not yet committed. 192 tests pass. The production build was run locally (web on :4173 talking to the built server on :3002 with CORS limited to the web origin), and `npm run smoke` played a full match against it. Not yet deployed: the Render and Cloudflare accounts and the first `npm run deploy` are the user's steps.
+- **Next:** the first deploy, then a check on two real devices and a Lighthouse pass on the live site.

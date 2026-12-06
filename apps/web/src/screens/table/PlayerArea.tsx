@@ -48,10 +48,13 @@ export interface PlayerAreaProps {
   drag?: HandDragHandlers | undefined;
 }
 
-/** How far the hand fans: the outer cards turn this many degrees. */
-const FAN_DEGREES = 6;
-/** How much the outer cards drop below the middle ones, in px. */
-const FAN_ARCH = 10;
+/**
+ * How far the hand fans, growing with the number of cards: two cards barely turn, six or more
+ * reach the full spread. Returns the outer cards' angle (degrees) and drop (px).
+ */
+function fanFor(cards: number) {
+  return { degrees: Math.min(6, (cards - 1) * 1.2), arch: Math.min(10, (cards - 1) * 2) };
+}
 
 /** Your hand, a status line saying what to do, and the Drop / SHOW buttons. */
 export function PlayerArea({
@@ -79,6 +82,7 @@ export function PlayerArea({
   // A drag ends with a click on the same card; this swallows it so the drag doesn't also toggle.
   const dragged = useRef(false);
   const mid = (hand.length - 1) / 2;
+  const fan = fanFor(hand.length);
 
   return (
     <section aria-label="Your hand" className="flex flex-col items-center gap-3 px-2 pb-3">
@@ -103,7 +107,7 @@ export function PlayerArea({
             const wild = isWildIn(view, card);
             // -1 at the left end of the fan, 0 in the middle, 1 at the right end.
             const t = mid === 0 ? 0 : (i - mid) / mid;
-            const arch = t * t * FAN_ARCH;
+            const arch = t * t * fan.arch;
             const canDrag = canSelect && drag !== undefined;
             return (
               <motion.button
@@ -149,7 +153,7 @@ export function PlayerArea({
                 <motion.div
                   className="relative origin-bottom"
                   initial={false}
-                  animate={{ rotate: t * FAN_DEGREES, y: arch + (isSelected ? -16 : 0) }}
+                  animate={{ rotate: t * fan.degrees, y: arch + (isSelected ? -16 : 0) }}
                   whileHover={canSelect ? { y: arch + (isSelected ? -18 : -6) } : {}}
                   whileTap={canSelect ? { scale: 0.97 } : {}}
                   transition={SPRING_UI}

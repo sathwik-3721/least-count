@@ -1,0 +1,20 @@
+# Render Blueprint for the game server (New → Blueprint → this repo).
+# Deploys are triggered by scripts/deploy.sh through a deploy hook, so auto-deploy is off:
+# the server and the web app always ship together, server first.
+services:
+  - type: web
+    name: least-count-server
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: false
+    buildCommand: npm ci && npm run build -w @least-count/server
+    startCommand: npm start -w @least-count/server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      # The Cloudflare Pages URL, e.g. https://least-count.pages.dev (comma-separate several).
+      - key: CORS_ORIGINS
+        sync: false
