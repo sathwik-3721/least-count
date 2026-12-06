@@ -68,6 +68,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Easing tokens in `@theme`: `--ease-out` (entering, press feedback), `--ease-in-out` (moving on screen), `--ease-drawer`. The same curves and springs for Motion are in `ui/motion.ts` (`EASE_OUT`, `SPRING_UI`, `SPRING_SOFT`), along with `tilt()` (a stable per-card angle) and `fractionLeft()` (for timer rings and bars).
   - Every pressable thing scales to 0.97 on `:active`. Animate only `transform` and `opacity`, keep UI motion under 300 ms, and make exits faster than entrances.
   - `Modal` animates in CSS (`dialog.modal` in `index.css`, with `@starting-style`). `felt` is the cloth; add `felt-rail` for the table's padded edge.
+  - Scrollbars are themed globally in `index.css` (thin, `panel-border`, brighter on hover). `scroll-fade` fades a list's last line to hint there's more.
   - Reduced motion: the CSS rule stops keyframe loops but keeps short transitions. `Confetti` and `ShowReveal` skip themselves, and `AnimatedNumber` jumps straight to its value.
   - More components in `ui/`: `HoldButton` (press-and-hold; keyboard hold works, and assistive tech gets a two-step confirm), `AnimatedNumber`, `TimerRing`, `Spinner`, `ThinkingDots`, `Confetti`.
 - **Preview page:** `preview/Preview.tsx`, lazy-loaded at `#/preview`. It shows every token, card and component state, plus a live contrast table.
@@ -93,7 +94,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - `dropLabel()` (`game/view.ts`) gives the Drop button its text. `showNeedsHold()` turns Show into a hold when the limit is "any" and the hand is over 10.
 - **Show reveal:** `ShowReveal.tsx` plays for about 1.5 s before `RoundEndModal`. `TableView` tracks the last revealed round, so a refresh during round-end goes straight to the modal.
 - **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
-- **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`), with a scoreboard drawer on the right.
+- **Layout:** below `md`, opponents sit in a grid above a rounded felt (one row for up to 4, then two). From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`; seats near the top rise until their bottom edge is just inside the rim, so they clear the piles), with a scoreboard drawer on the right. In the drawer, Scores and House rules always show and Moves scrolls in the space left (`Scoreboard` `layout="drawer"`; the phone modal uses `"sheet"`).
 - **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
 - **Tests:**
   - `game/solo.test.ts` plays whole matches with the human seat on autopilot.

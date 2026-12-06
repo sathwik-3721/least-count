@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { BotLevel, Card as CardData, PlayerId, PlayerView } from '@least-count/engine';
 import type { ClientAction, LogEntry } from '@least-count/protocol';
@@ -50,10 +50,19 @@ export interface TableViewProps {
   matchEnd: ReactNode;
 }
 
-/** Where on the oval (in % of the felt) opponent `i` of `n` sits: spread over the top arc. */
-function seatPosition(i: number, n: number) {
+/**
+ * Where on the oval (in % of the felt) opponent `i` of `n` sits: spread over the top arc.
+ * Seats at the sides are centred on the rim. The higher up the arc a seat is, the more it rises
+ * until its bottom edge sits just inside the rim, so it never lands on the piles in the middle.
+ */
+function seatPosition(i: number, n: number): CSSProperties {
   const angle = Math.PI + (Math.PI * (i + 1)) / (n + 1);
-  return { left: `${50 + 50 * Math.cos(angle)}%`, top: `${50 + 50 * Math.sin(angle)}%` };
+  const rise = -Math.sin(angle); // 0 at the sides, 1 at the very top
+  return {
+    left: `${50 + 50 * Math.cos(angle)}%`,
+    top: `${50 + 50 * Math.sin(angle)}%`,
+    transform: `translate(-50%, calc(${-50 - 50 * rise}% + ${1.5 * rise}rem))`,
+  };
 }
 
 export function TableView(props: TableViewProps) {
@@ -116,7 +125,9 @@ export function TableView(props: TableViewProps) {
   );
   const latest = log.at(-1);
   const latestText = latest ? logText(view, latest) : '';
-  const scoreboard = <Scoreboard view={view} log={log} />;
+  const scoreboard = (layout: 'drawer' | 'sheet') => (
+    <Scoreboard view={view} log={log} layout={layout} />
+  );
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -165,7 +176,7 @@ export function TableView(props: TableViewProps) {
             ))}
           </div>
 
-          <div className="felt felt-rail relative m-2 flex min-h-48 flex-1 items-center justify-center rounded-[2rem] md:absolute md:inset-x-12 md:top-24 md:bottom-8 md:m-0 md:rounded-[50%]">
+          <div className="felt felt-rail relative m-2 flex min-h-48 flex-1 items-center justify-center rounded-[2rem] md:absolute md:inset-x-12 md:top-36 md:bottom-8 md:m-0 md:rounded-[50%]">
             <Piles
               view={view}
               fourColor={fourColor}
@@ -195,7 +206,7 @@ export function TableView(props: TableViewProps) {
             {opponents.map((p, i) => (
               <div
                 key={p.id}
-                className="absolute hidden -translate-x-1/2 -translate-y-1/2 md:block"
+                className="absolute hidden md:block"
                 style={seatPosition(i, opponents.length)}
               >
                 {seat(p, 'w-32')}
@@ -227,21 +238,23 @@ export function TableView(props: TableViewProps) {
       </div>
 
       {drawerOpen && (
-        <aside className="hidden w-72 shrink-0 overflow-y-auto border-l border-panel-border bg-panel p-4 md:block">
+        // The drawer owns the height; the Moves list inside it is what scrolls.
+        <aside className="hidden w-72 shrink-0 flex-col overflow-hidden border-l border-panel-border bg-panel p-4 md:flex">
           {/* The space opens at once (so the table doesn't reflow mid-animation); the contents
               slide in from the edge they live on. */}
           <motion.div
             initial={{ opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+            className="h-full min-h-0"
           >
-            {scoreboard}
+            {scoreboard('drawer')}
           </motion.div>
         </aside>
       )}
 
       <Modal open={scoresOpen} onClose={() => setScoresOpen(false)} title="Scores">
-        {scoreboard}
+        {scoreboard('sheet')}
       </Modal>
 
       <Modal

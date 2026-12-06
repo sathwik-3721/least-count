@@ -115,6 +115,35 @@
     outline-offset: 2px;
   }
 
+  /* Thin, dark scrollbars that belong on the felt, brighter while you're over them. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-panel-border) transparent;
+  }
+  *:hover {
+    scrollbar-color: var(--color-text-muted) transparent;
+  }
+  /* Older Safari, which doesn't know scrollbar-color. */
+  @supports not (scrollbar-color: red blue) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: var(--color-panel-border);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--color-text-muted);
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+  }
+
   /*
    * Reduced motion means gentler, not none: looping and keyframe motion stops, but short
    * transitions (fades, color changes, the press scale) stay, since they explain what changed.
@@ -196,4 +225,9 @@
 /* Scores, timers and room codes: numbers that don't jitter as they change. */
 @utility numeric {
   font-variant-numeric: tabular-nums;
+}
+
+/* A scrolling list whose last line fades out, so a cut-off line reads as "more below". */
+@utility scroll-fade {
+  mask-image: linear-gradient(to bottom, black calc(100% - 1.25rem), transparent);
 }
