@@ -149,4 +149,4 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Phases 0–2 (scaffold, engine core, bots): done**, merged to `main`.
 - **Phases 3–4 (design system, solo table): done**, merged to `main`.
 - **Phase 5 (multiplayer): done** on `feat/multiplayer`, not yet committed. 187 tests pass, and `npm run smoke` played a full 3-player match through the dev proxy. Not yet clicked through in real browser tabs.
-- **Next:** Phase 6 (polish and deploy): accessibility and reduced-motion pass, loading and error states, deploy (web to a static host, server to Render or Fly.io), then a `dev` → `main` PR for phases 5 and 6.
+- **Next:** Phase 6 (polish and deploy): accessibility and reduced-motion pass, loading and error states, deploy (web on Cloudflare Pages, server on a Render free web service; see plan.md §6), then a `dev` → `main` PR for phases 5 and 6.

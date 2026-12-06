@@ -250,7 +250,7 @@ function SeatRow({
           <Segmented
             label={`${seat.name}'s level`}
             hideLabel
-            className="w-full sm:w-64"
+            className="order-last w-full sm:order-none sm:w-64"
             value={seat.botLevel}
             options={LEVEL_OPTIONS}
             onChange={onLevel}

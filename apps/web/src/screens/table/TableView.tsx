@@ -107,7 +107,7 @@ export function TableView(props: TableViewProps) {
           </Button>
           <Button
             variant="ghost"
-            className="hidden md:inline-flex"
+            className="max-md:hidden"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen((o) => !o)}
           >
