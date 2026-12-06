@@ -3,10 +3,13 @@ import { Server as IoServer } from 'socket.io';
 import { ENGINE_VERSION } from '@least-count/engine';
 import { attachRooms, type GameServer, type RoomServerOptions } from './rooms/socket';
 import type { RoomManager } from './rooms/RoomManager';
+import { serveStatic } from './static';
 
 export interface AppOptions extends RoomServerOptions {
   /** Origins allowed to open a Socket.io connection (the Vite dev server by default). */
   corsOrigins: string[];
+  /** The built web app (`apps/web/dist`), served from `/`. Leave out to serve only the API. */
+  staticDir?: string | undefined;
 }
 
 export interface App {
@@ -16,11 +19,17 @@ export interface App {
 }
 
 /** Builds the HTTP + Socket.io server without listening, so tests can start it on a random port. */
-export function createApp({ corsOrigins, ...roomOptions }: AppOptions): App {
+export function createApp({ corsOrigins, staticDir, ...roomOptions }: AppOptions): App {
+  const web = staticDir ? serveStatic(staticDir) : null;
+  // Socket.io answers /socket.io/* itself before this handler runs.
   const http = createServer((req, res) => {
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, engine: ENGINE_VERSION, rooms: rooms.size }));
+      return;
+    }
+    if (web) {
+      void web(req, res);
       return;
     }
     res.writeHead(404).end();
