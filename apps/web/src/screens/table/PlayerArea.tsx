@@ -1,8 +1,33 @@
-import type { CSSProperties } from 'react';
-import { motion } from 'motion/react';
+import { useRef, type CSSProperties } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { Card as CardData, PlayerView } from '@least-count/engine';
-import { isMatchingSelection, isWildIn, playerById, sortHand } from '../../game/view';
-import { AlertIcon, Button, Card, cardAccessibleName, CheckIcon, ClockIcon, Pill } from '../../ui';
+import {
+  dropLabel,
+  isWildIn,
+  playerById,
+  sameRankIds,
+  showNeedsHold,
+  sortHand,
+} from '../../game/view';
+import {
+  AlertIcon,
+  AnimatedNumber,
+  Button,
+  Card,
+  cardAccessibleName,
+  CheckIcon,
+  HoldButton,
+  SPRING_UI,
+  TimerRing,
+} from '../../ui';
+import { pointOf, type Point } from './useHandDrag';
+
+/** Drag-to-drop wiring from the table. Leave out and the hand is tap-only. */
+export interface HandDragHandlers {
+  start: (card: CardData) => void;
+  move: (point: Point) => void;
+  end: (point: Point, offsetY: number, velocityY: number) => boolean;
+}
 
 export interface PlayerAreaProps {
   view: PlayerView;
@@ -13,11 +38,20 @@ export interface PlayerAreaProps {
   onShow: () => void;
   /** Seconds left on your turn timer, or null when it's off or not your turn. */
   secondsLeft: number | null;
+  /** The same timer as a fraction (1 → 0), for the ring. */
+  timerFraction?: number | null;
   /** You're eliminated with no way back: watch, or skip to the result. */
   spectating: boolean;
-  onSkipToEnd: () => void;
+  /** Solo only. */
+  onSkipToEnd?: (() => void) | undefined;
   error: string | null;
+  drag?: HandDragHandlers | undefined;
 }
+
+/** How far the hand fans: the outer cards turn this many degrees. */
+const FAN_DEGREES = 6;
+/** How much the outer cards drop below the middle ones, in px. */
+const FAN_ARCH = 10;
 
 /** Your hand, a status line saying what to do, and the Drop / SHOW buttons. */
 export function PlayerArea({
@@ -28,32 +62,49 @@ export function PlayerArea({
   onDrop,
   onShow,
   secondsLeft,
+  timerFraction = null,
   spectating,
   onSkipToEnd,
   error,
+  drag,
 }: PlayerAreaProps) {
   const yourTurn = view.currentPlayerId === view.you;
   const canSelect = yourTurn && view.phase === 'AWAITING_ACTION';
   const hand = sortHand(view.hand);
   const selectedIds = new Set(selected.map((c) => c.id));
-  const matching = isMatchingSelection(view, selected);
+  const hints = sameRankIds(hand, selected);
+  const label = dropLabel(view, selected);
   const limit = view.config.showLimit;
+  const canShowNow = canSelect && view.canShow;
+  // A drag ends with a click on the same card; this swallows it so the drag doesn't also toggle.
+  const dragged = useRef(false);
+  const mid = (hand.length - 1) / 2;
 
   return (
     <section aria-label="Your hand" className="flex flex-col items-center gap-3 px-2 pb-3">
-      <StatusLine view={view} spectating={spectating} secondsLeft={secondsLeft} />
+      <StatusLine
+        view={view}
+        spectating={spectating}
+        secondsLeft={secondsLeft}
+        timerFraction={timerFraction}
+      />
 
       {spectating ? (
-        <Button onClick={onSkipToEnd}>Skip to the result</Button>
+        onSkipToEnd && <Button onClick={onSkipToEnd}>Skip to the result</Button>
       ) : (
         <div
           key={view.roundNumber}
-          className="flex min-h-28 items-end justify-center pt-4 sm:min-h-36"
+          className="flex min-h-28 items-end justify-center pt-6 sm:min-h-36"
           style={{ '--overlap': hand.length > 6 ? '1.6rem' : '1rem' } as CSSProperties}
         >
           {hand.map((card, i) => {
             const isSelected = selectedIds.has(card.id);
+            const hint = hints.has(card.id);
             const wild = isWildIn(view, card);
+            // -1 at the left end of the fan, 0 in the middle, 1 at the right end.
+            const t = mid === 0 ? 0 : (i - mid) / mid;
+            const arch = t * t * FAN_ARCH;
+            const canDrag = canSelect && drag !== undefined;
             return (
               <motion.button
                 key={card.id}
@@ -61,8 +112,25 @@ export function PlayerArea({
                 type="button"
                 disabled={!canSelect}
                 aria-pressed={isSelected}
-                aria-label={cardAccessibleName(card, wild)}
-                onClick={() => onToggle(card)}
+                aria-label={`${cardAccessibleName(card, wild)}${hint ? ', same rank as your pick' : ''}`}
+                onPointerDown={() => (dragged.current = false)}
+                onClick={() => {
+                  if (dragged.current) return;
+                  onToggle(card);
+                }}
+                drag={canDrag}
+                dragSnapToOrigin
+                dragElastic={0.7}
+                dragMomentum={false}
+                whileDrag={{ scale: 1.08, zIndex: 50 }}
+                onDragStart={() => {
+                  dragged.current = true;
+                  drag?.start(card);
+                }}
+                onDrag={(event) => drag?.move(pointOf(event))}
+                onDragEnd={(event, info) => {
+                  drag?.end(pointOf(event), info.offset.y, info.velocity.y);
+                }}
                 initial={{ opacity: 0, y: 60 }}
                 animate={{ opacity: 1, y: 0 }}
                 // The stagger only applies to the deal; layout moves (to the pile) start at once.
@@ -73,16 +141,43 @@ export function PlayerArea({
                   opacity: { delay: i * 0.04 },
                   y: { type: 'spring', stiffness: 380, damping: 30, delay: i * 0.04 },
                 }}
-                className="-ml-(--overlap) first:ml-0 rounded-lg enabled:cursor-pointer disabled:cursor-default"
+                style={{ zIndex: isSelected ? 20 + i : i }}
+                className="relative -ml-(--overlap) rounded-lg first:ml-0 enabled:cursor-grab disabled:cursor-default"
               >
-                <Card
-                  card={card}
-                  size="fluid"
-                  className="w-16 sm:w-20 md:w-24"
-                  selected={isSelected}
-                  wild={wild}
-                  fourColor={fourColor}
-                />
+                {/* The fan and the lift live on an inner layer, so the card's flight to the pile
+                    (layoutId on the button) isn't fighting a rotation. */}
+                <motion.div
+                  className="relative origin-bottom"
+                  initial={false}
+                  animate={{ rotate: t * FAN_DEGREES, y: arch + (isSelected ? -16 : 0) }}
+                  whileHover={canSelect ? { y: arch + (isSelected ? -18 : -6) } : {}}
+                  whileTap={canSelect ? { scale: 0.97 } : {}}
+                  transition={SPRING_UI}
+                >
+                  <AnimatePresence>
+                    {hint && (
+                      <motion.span
+                        aria-hidden
+                        initial={{ opacity: 0, y: 4, scale: 0.9 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.9 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute -top-5 left-1/2 z-10 -ml-2.5 grid size-5 place-items-center rounded-full bg-valid text-xs font-extrabold text-bg shadow-card"
+                      >
+                        +
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                  <Card
+                    card={card}
+                    size="fluid"
+                    className="w-16 sm:w-20 md:w-24"
+                    selected={isSelected}
+                    lift={false}
+                    wild={wild}
+                    fourColor={fourColor}
+                  />
+                </motion.div>
               </motion.button>
             );
           })}
@@ -93,7 +188,7 @@ export function PlayerArea({
         <div className="flex w-full max-w-md items-center justify-between gap-3">
           <div className="numeric flex flex-col leading-tight">
             <span className="text-xs text-text-muted">Your hand</span>
-            <span className="text-2xl font-bold">{view.handTotal}</span>
+            <AnimatedNumber value={view.handTotal} className="text-2xl font-bold" />
             <span className="text-xs text-text-muted">
               Show at {limit === 'any' ? 'any total' : `≤ ${limit}`}
             </span>
@@ -102,31 +197,88 @@ export function PlayerArea({
             <Button
               disabled={!canSelect || selected.length === 0}
               onClick={onDrop}
-              icon={matching ? <CheckIcon /> : undefined}
-              className={matching ? 'border-valid text-valid' : ''}
+              icon={label.matching ? <CheckIcon /> : undefined}
+              className={`text-sm sm:text-base ${label.matching ? 'border-valid text-valid shadow-glow-valid' : ''}`}
             >
-              {matching ? 'Match' : 'Drop'}
-              {selected.length > 1 && ` ${selected.length}`}
+              <span className="grid">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.span
+                    key={canSelect ? label.text : 'idle'}
+                    initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }}
+                    transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                    className="whitespace-nowrap"
+                  >
+                    {canSelect ? label.text : 'Drop'}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
             </Button>
-            <Button
-              variant="primary"
-              size="lg"
-              disabled={!(canSelect && view.canShow)}
-              onClick={onShow}
-              className={canSelect && view.canShow ? 'shadow-glow-primary' : ''}
-            >
-              Show
-            </Button>
+            <ShowButton view={view} canShowNow={canShowNow} onShow={onShow} />
           </div>
         </div>
       )}
 
-      {error && (
-        <Pill tone="danger" icon={<AlertIcon />} className="whitespace-normal">
-          {error}
-        </Pill>
-      )}
+      <AnimatePresence>
+        {error && (
+          <motion.p
+            key={error}
+            role="alert"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1, x: [0, -5, 5, -3, 3, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, x: { duration: 0.3 } }}
+            className="numeric inline-flex items-center gap-1 rounded-full border border-danger bg-danger px-2.5 py-0.5 text-sm font-semibold text-on-danger"
+          >
+            <AlertIcon />
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
     </section>
+  );
+}
+
+/**
+ * SHOW. When there's no Show limit and the hand is over 10, it's a press-and-hold, because a Bad
+ * Show is likely there. When Show becomes possible, the button pops once to say so.
+ */
+function ShowButton({
+  view,
+  canShowNow,
+  onShow,
+}: {
+  view: PlayerView;
+  canShowNow: boolean;
+  onShow: () => void;
+}) {
+  const hold = canShowNow && showNeedsHold(view);
+  return (
+    <motion.div
+      animate={canShowNow ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+      transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+    >
+      {hold ? (
+        <HoldButton
+          onConfirm={onShow}
+          aria-label="Hold to call Show"
+          className="shadow-glow-primary"
+        >
+          Hold to Show
+        </HoldButton>
+      ) : (
+        <Button
+          variant="primary"
+          size="lg"
+          disabled={!canShowNow}
+          onClick={onShow}
+          className={canShowNow ? 'shadow-glow-primary' : ''}
+        >
+          Show
+        </Button>
+      )}
+    </motion.div>
   );
 }
 
@@ -134,10 +286,12 @@ function StatusLine({
   view,
   spectating,
   secondsLeft,
+  timerFraction,
 }: {
   view: PlayerView;
   spectating: boolean;
   secondsLeft: number | null;
+  timerFraction: number | null;
 }) {
   const current = playerById(view, view.currentPlayerId);
   const yourTurn = current?.id === view.you;
@@ -150,22 +304,32 @@ function StatusLine({
       ? `Draw from the closed pile, or take one of ${from}'s cards`
       : 'Draw from the closed pile';
   } else if (view.hand.length === 0) text = 'Your hand is empty: call Show';
-  else text = view.canShow ? 'Your turn: drop, or call Show' : 'Your turn: pick cards to drop';
+  else
+    text = view.canShow ? 'Your turn: drop, or call Show' : 'Your turn: tap or drag cards to drop';
+  const urgent = secondsLeft !== null && secondsLeft <= 5;
 
   return (
     <p
       aria-live="polite"
-      className={`flex min-h-7 items-center gap-2 text-center text-sm ${yourTurn ? 'font-semibold text-primary' : 'text-text'}`}
+      className={`flex min-h-7 items-center gap-2 text-center text-sm transition-colors duration-200 ${yourTurn ? 'font-semibold text-primary' : 'text-text'}`}
     >
       {yourTurn && secondsLeft !== null && (
-        <span
-          className={`numeric inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
-            secondsLeft <= 5 ? 'bg-danger text-on-danger' : 'bg-primary text-on-primary'
+        <motion.span
+          animate={urgent ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+          transition={urgent ? { duration: 1, repeat: Infinity } : { duration: 0.2 }}
+          className={`numeric inline-flex items-center gap-1 rounded-full py-0.5 pr-2 pl-1 text-xs font-bold transition-colors duration-200 ${
+            urgent ? 'bg-danger text-on-danger' : 'bg-primary text-on-primary'
           }`}
         >
-          <ClockIcon />
+          {timerFraction !== null && (
+            <TimerRing
+              fraction={timerFraction}
+              urgent={false}
+              className="size-4 [&_circle:first-child]:stroke-current/25 [&_circle:last-child]:stroke-current"
+            />
+          )}
           {secondsLeft}s
-        </span>
+        </motion.span>
       )}
       {text}
     </p>

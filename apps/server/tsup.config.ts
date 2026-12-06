@@ -7,5 +7,5 @@ export default defineConfig({
   platform: 'node',
   clean: true,
   // The engine workspace ships TypeScript source, so bundle it into the server output.
-  noExternal: ['@least-count/engine'],
+  noExternal: ['@least-count/engine', '@least-count/protocol'],
 });

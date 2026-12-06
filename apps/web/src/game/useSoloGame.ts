@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getPlayerView, type Action, type EngineError } from '@least-count/engine';
+import { NEXT_ROUND_SECONDS } from '@least-count/protocol';
 import {
   applySoloAction,
   botDelay,
@@ -12,9 +13,6 @@ import {
   type SoloSetup,
 } from './solo';
 
-/** Seconds before the next round starts by itself. */
-export const NEXT_ROUND_SECONDS = 12;
-
 function newSeed() {
   return Math.floor(Math.random() * 2 ** 31);
 }
@@ -26,6 +24,8 @@ function newSeed() {
 export function useSoloGame(setup: SoloSetup) {
   const [game, setGame] = useState(() => startSoloGame(setup, newSeed(), Date.now()));
   const [error, setError] = useState<EngineError | null>(null);
+  /** Goes up on Play again, so the table can reset its own state. */
+  const [matchNumber, setMatchNumber] = useState(1);
   // Every change goes through `update`, which keeps this ref in step with the state, so
   // callbacks and timers always see the latest game without re-subscribing.
   const gameRef = useRef(game);
@@ -57,6 +57,7 @@ export function useSoloGame(setup: SoloSetup) {
   const skipToEnd = useCallback(() => update((g) => finishMatchInstantly(g, Date.now())), [update]);
   const restart = useCallback(() => {
     setError(null);
+    setMatchNumber((n) => n + 1);
     update(() => startSoloGame(setup, newSeed(), Date.now()));
   }, [setup, update]);
 
@@ -108,6 +109,7 @@ export function useSoloGame(setup: SoloSetup) {
 
   return {
     game,
+    matchNumber,
     view,
     error,
     clearError: useCallback(() => setError(null), []),

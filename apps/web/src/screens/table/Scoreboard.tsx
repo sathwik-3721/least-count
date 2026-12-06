@@ -1,11 +1,14 @@
+import { AnimatePresence, motion } from 'motion/react';
 import type { PlayerView } from '@least-count/engine';
-import type { LogEntry } from '../../game/solo';
+import type { LogEntry } from '@least-count/protocol';
 import { RULE_FIELDS } from '../../game/rules';
-import { AlertIcon } from '../../ui';
+import { logText } from '../../game/view';
+import { AlertIcon, AnimatedNumber, EASE_OUT } from '../../ui';
 
 /** Scores, the recent-moves log and the house rules. A drawer on desktop, a modal on mobile. */
 export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogEntry[] }) {
   const limit = view.config.eliminationScore;
+  const playing = view.phase === 'AWAITING_ACTION' || view.phase === 'AWAITING_DRAW';
 
   return (
     <div className="flex flex-col gap-5">
@@ -26,13 +29,13 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
                   </span>
                   <span className="flex items-center gap-1">
                     {out && <AlertIcon className="text-danger" title="Out" />}
-                    {p.score}
+                    <AnimatedNumber value={p.score} />
                   </span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-bg" aria-hidden>
                   <div
-                    className={`h-full rounded-full ${share >= 0.8 ? 'bg-danger' : 'bg-primary'}`}
-                    style={{ width: `${share * 100}%` }}
+                    className={`h-full origin-left rounded-full transition-[transform,background-color] duration-500 ease-out ${share >= 0.8 ? 'bg-danger' : 'bg-primary'}`}
+                    style={{ transform: `scaleX(${share})` }}
                   />
                 </div>
               </li>
@@ -44,33 +47,49 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
       <section className="flex flex-col gap-2">
         <h3 className="text-lg">Moves</h3>
         <ol className="flex max-h-64 flex-col gap-1 overflow-y-auto text-sm">
-          {[...log]
-            .reverse()
-            .slice(0, 25)
-            .map((entry) => (
-              <li
-                key={entry.id}
-                className={
-                  entry.tone === 'danger'
-                    ? 'text-danger'
-                    : entry.tone === 'show'
-                      ? 'font-semibold text-primary'
-                      : entry.tone === 'match'
-                        ? 'text-valid'
-                        : entry.tone === 'round'
-                          ? 'text-joker'
-                          : 'text-text-muted'
-                }
-              >
-                {entry.text}
-              </li>
-            ))}
+          <AnimatePresence initial={false}>
+            {[...log]
+              .reverse()
+              .slice(0, 25)
+              .map((entry) => (
+                <motion.li
+                  key={entry.id}
+                  layout="position"
+                  initial={{ opacity: 0, x: -6 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  className={
+                    entry.tone === 'danger'
+                      ? 'text-danger'
+                      : entry.tone === 'show'
+                        ? 'font-semibold text-primary'
+                        : entry.tone === 'match'
+                          ? 'text-valid'
+                          : entry.tone === 'round'
+                            ? 'text-joker'
+                            : 'text-text-muted'
+                  }
+                >
+                  {logText(view, entry)}
+                </motion.li>
+              ))}
+          </AnimatePresence>
         </ol>
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h3 className="text-lg">House rules</h3>
-        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+      {/* Folded away during play, so Scores and Moves get the room; open between rounds. */}
+      <details open={!playing} className="group flex flex-col gap-2">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-lg text-lg font-display font-extrabold tracking-tight [&::-webkit-details-marker]:hidden">
+          House rules
+          <span
+            aria-hidden
+            className="text-sm text-text-muted transition-transform duration-200 ease-out group-open:rotate-180"
+          >
+            ▾
+          </span>
+        </summary>
+        <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
           {RULE_FIELDS.map((field) => (
             <div key={field.key} className="contents">
               <dt className="text-text-muted">{field.label}</dt>
@@ -80,7 +99,7 @@ export function Scoreboard({ view, log }: { view: PlayerView; log: readonly LogE
             </div>
           ))}
         </dl>
-      </section>
+      </details>
     </div>
   );
 }

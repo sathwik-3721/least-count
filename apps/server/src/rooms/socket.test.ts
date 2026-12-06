@@ -1,0 +1,155 @@
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { io as connect, type Socket } from 'socket.io-client';
+import type {
+  Ack,
+  ClientToServerEvents,
+  RoomView,
+  ServerToClientEvents,
+} from '@least-count/protocol';
+import { createApp, type App } from '../app';
+
+type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+let app: App;
+let url: string;
+const clients: Client[] = [];
+
+beforeEach(async () => {
+  app = createApp({ corsOrigins: [] });
+  await new Promise<void>((resolve) => app.http.listen(0, resolve));
+  url = `http://localhost:${(app.http.address() as AddressInfo).port}`;
+});
+
+afterEach(async () => {
+  for (const c of clients.splice(0)) c.disconnect();
+  app.rooms.closeAll();
+  await new Promise<void>((resolve) => app.io.close(() => resolve()));
+});
+
+/** A connected client that remembers the last room state it was sent. */
+async function client() {
+  const socket: Client = connect(url, { transports: ['websocket'], forceNew: true });
+  clients.push(socket);
+  const state: { room: RoomView | null; removed: string | null } = { room: null, removed: null };
+  socket.on('room:state', (room) => (state.room = room));
+  socket.on('room:removed', ({ reason }) => (state.removed = reason));
+  await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
+  return { socket, state };
+}
+
+/** Waits until `check` passes on a client's latest state. */
+async function until(check: () => boolean, ms = 2_000) {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > ms) throw new Error('Timed out waiting for room state');
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+function ok<T extends object>(result: Ack<T>): T {
+  if (!result.ok) throw new Error(result.error);
+  return result;
+}
+
+const token = (n: number) => `test-token-${n}`.padEnd(20, '0');
+
+describe('rooms over Socket.io', () => {
+  it('three players create, join, configure and play, and a refresh keeps the seat', async () => {
+    const a = await client();
+    const b = await client();
+    const c = await client();
+
+    const { code } = ok(
+      await a.socket.emitWithAck('room:create', { name: 'Asha', token: token(1) }),
+    );
+    ok(
+      await b.socket.emitWithAck('room:join', {
+        code: code.toLowerCase(),
+        name: 'Ravi',
+        token: token(2),
+      }),
+    );
+    ok(await c.socket.emitWithAck('room:join', { code, name: 'Padma', token: token(3) }));
+    await until(() => a.state.room?.seats.length === 3);
+
+    // Only the host changes rules.
+    const refused = await b.socket.emitWithAck('room:update', { config: { showLimit: 10 } });
+    expect(refused).toEqual({ ok: false, error: 'Only the host can do that' });
+    ok(
+      await a.socket.emitWithAck('room:update', { config: { showLimit: 10, turnTimerSeconds: 0 } }),
+    );
+    await until(() => c.state.room?.config.showLimit === 10);
+
+    ok(await a.socket.emitWithAck('game:start'));
+    await until(() => b.state.room?.game !== null && b.state.room?.game !== undefined);
+
+    // Asha (seat 1) plays first: drop a card, then draw.
+    const hostGame = a.state.room!.game!;
+    expect(hostGame.currentPlayerId).toBe(a.state.room!.you);
+    const card = hostGame.hand[0]!;
+    ok(await a.socket.emitWithAck('game:action', { type: 'DROP', cardIds: [card.id] }));
+    const drop = a.state.room!.game!;
+    if (drop.phase === 'AWAITING_DRAW') {
+      ok(await a.socket.emitWithAck('game:action', { type: 'DRAW', source: 'closed' }));
+    }
+    await until(() => b.state.room?.game?.currentPlayerId === b.state.room?.you);
+
+    // Out-of-turn moves are refused.
+    const outOfTurn = await c.socket.emitWithAck('game:action', { type: 'SHOW' });
+    expect(outOfTurn.ok).toBe(false);
+
+    // Ravi "refreshes": a new connection resumes the same seat and hand.
+    const ravi = b.state.room!;
+    b.socket.disconnect();
+    await until(() => a.state.room?.seats[1]?.connected === false);
+    const b2 = await client();
+    ok(await b2.socket.emitWithAck('room:resume', { code, token: token(2) }));
+    await until(() => b2.state.room !== null);
+    expect(b2.state.room!.you).toBe(ravi.you);
+    expect(b2.state.room!.game!.hand).toEqual(ravi.game!.hand);
+    await until(() => a.state.room?.seats[1]?.connected === true);
+
+    // Nobody's view ever holds another player's cards.
+    const others = [...a.state.room!.game!.hand, ...c.state.room!.game!.hand].map((x) => x.id);
+    const raviJson = JSON.stringify(b2.state.room);
+    for (const id of others) expect(raviJson).not.toContain(`"${id}"`);
+  });
+
+  it('rejects bad input without crashing', async () => {
+    const a = await client();
+    expect(
+      await a.socket.emitWithAck('room:join', { code: 'ZZZZZ', name: 'X', token: token(1) }),
+    ).toEqual({
+      ok: false,
+      error: 'No room with that code. Check it and try again',
+    });
+    expect((await a.socket.emitWithAck('room:create', { name: 'X', token: 'short' })).ok).toBe(
+      false,
+    );
+    expect((await a.socket.emitWithAck('game:action', { type: 'SHOW' })).ok).toBe(false);
+    // @ts-expect-error: a hostile client can send anything
+    expect((await a.socket.emitWithAck('room:create', null)).ok).toBe(false);
+    const { code } = ok(await a.socket.emitWithAck('room:create', { name: 'X', token: token(1) }));
+    // @ts-expect-error: unknown move
+    expect((await a.socket.emitWithAck('game:action', { type: 'CHEAT' })).ok).toBe(false);
+    expect(code).toHaveLength(5);
+  });
+
+  it('tells a kicked player, and a tab that lost its seat to a duplicate', async () => {
+    const a = await client();
+    const b = await client();
+    const { code } = ok(await a.socket.emitWithAck('room:create', { name: 'A', token: token(1) }));
+    ok(await b.socket.emitWithAck('room:join', { code, name: 'B', token: token(2) }));
+    await until(() => a.state.room?.seats.length === 2);
+
+    // A duplicated tab shares the token: it takes the seat over.
+    const dup = await client();
+    ok(await dup.socket.emitWithAck('room:join', { code, name: 'B', token: token(2) }));
+    await until(() => b.state.removed === 'replaced');
+
+    ok(await a.socket.emitWithAck('room:kick', { playerId: dup.state.room!.you }));
+    await until(() => dup.state.removed === 'kicked');
+    await until(() => a.state.room?.seats.length === 1);
+  });
+});

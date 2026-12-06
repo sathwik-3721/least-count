@@ -75,9 +75,7 @@ function renderAll(game: SoloGame): string {
         key="m"
         view={view}
         bots={game.bots}
-        onPlayAgain={noop}
-        onChangeSetup={noop}
-        onHome={noop}
+        actions={<button type="button">Play again</button>}
       />,
     );
   }
@@ -126,7 +124,9 @@ describe('table rendering', () => {
   }, 60_000);
 
   it('renders the home and setup screens', () => {
-    expect(renderToStaticMarkup(<Home onPlaySolo={noop} />)).toContain('Play vs bots');
+    expect(renderToStaticMarkup(<Home onPlaySolo={noop} onPlayOnline={noop} />)).toContain(
+      'Play vs bots',
+    );
     const html = renderToStaticMarkup(
       <SoloSetup
         initial={{ name: '', bots: ['easy', 'hard'], config: DEFAULT_RULES }}

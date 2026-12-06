@@ -38,7 +38,7 @@ export function Modal({ open, title, onClose, actions, children }: ModalProps) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose?.();
       }}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-panel-border bg-panel p-0 text-text shadow-2xl backdrop:bg-black/70"
+      className="modal m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-panel-border bg-panel p-0 text-text shadow-2xl"
     >
       <div className="flex flex-col gap-4 p-5">
         <header className="flex items-start justify-between gap-4">
@@ -50,7 +50,7 @@ export function Modal({ open, title, onClose, actions, children }: ModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="-m-2 grid size-12 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted hover:bg-panel-raised hover:text-text"
+              className="-m-2 grid size-12 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-panel-raised hover:text-text active:scale-[0.97]"
             >
               <CloseIcon className="text-xl" />
             </button>

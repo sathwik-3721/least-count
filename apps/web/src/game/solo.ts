@@ -7,7 +7,6 @@
  */
 import {
   applyAction,
-  cardLabel,
   chooseBotAction,
   createMatch,
   getPlayer,
@@ -15,32 +14,27 @@ import {
   seedRng,
   type Action,
   type BotLevel,
-  type Card,
   type EngineError,
   type GameState,
   type PlayerId,
   type RngState,
   type RuleConfig,
 } from '@least-count/engine';
+import {
+  appendLog,
+  BOT_NAMES,
+  describeAction,
+  roundDealtEntry,
+  type LogEntry,
+} from '@least-count/protocol';
 
 export const HUMAN_ID = 'you';
-
-/** Bot seat names, in seat order. */
-export const BOT_NAMES = ['Ravi', 'Lakshmi', 'Srinu', 'Padma', 'Venkat', 'Anjali', 'Kiran'];
 
 export interface SoloSetup {
   readonly name: string;
   /** One entry per bot seat, 1–7 bots. */
   readonly bots: readonly BotLevel[];
   readonly config: RuleConfig;
-}
-
-export type LogTone = 'neutral' | 'match' | 'show' | 'danger' | 'round';
-
-export interface LogEntry {
-  readonly id: number;
-  readonly text: string;
-  readonly tone: LogTone;
 }
 
 export interface SoloGame {
@@ -57,8 +51,6 @@ export interface SoloGame {
   readonly turnStartedAt: number;
 }
 
-const LOG_LIMIT = 60;
-
 export function startSoloGame(setup: SoloSetup, seed: number, now: number): SoloGame {
   const bots: Record<PlayerId, BotLevel> = {};
   const players = [{ id: HUMAN_ID, name: setup.name.trim() || 'You' }];
@@ -74,7 +66,7 @@ export function startSoloGame(setup: SoloSetup, seed: number, now: number): Solo
     state,
     bots,
     botRng: seedRng(seed ^ 0x2545f491),
-    log: [{ id: 0, text: roundDealtText(state), tone: 'round' }],
+    log: appendLog([], [roundDealtEntry(state)]),
     turnStartedAt: now,
   };
 }
@@ -87,17 +79,12 @@ export function applySoloAction(game: SoloGame, action: Action, now: number): So
   if (!result.ok) return result;
   const before = game.state;
   const after = result.state;
-  const lastId = game.log.at(-1)?.id ?? 0;
-  const entries = describeAction(before, action, after).map((e, i) => ({
-    ...e,
-    id: lastId + i + 1,
-  }));
   return {
     ok: true,
     game: {
       ...game,
       state: after,
-      log: [...game.log, ...entries].slice(-LOG_LIMIT),
+      log: appendLog(game.log, describeAction(before, action, after)),
       turnStartedAt: turnKey(before) === turnKey(after) ? game.turnStartedAt : now,
     },
   };
@@ -187,115 +174,4 @@ export function botDelay(game: SoloGame, action: Action): number {
 export function isHumanOut(game: SoloGame): boolean {
   const view = getPlayerView(game.state, HUMAN_ID);
   return view.players.find((p) => p.id === HUMAN_ID)!.status === 'eliminated' && !view.canReenter;
-}
-
-// ---------------------------------------------------------------------------
-// Log text
-
-function nameOf(state: GameState, id: PlayerId): string {
-  return id === HUMAN_ID ? 'You' : getPlayer(state, id).name;
-}
-
-function labels(cards: readonly Card[]): string {
-  return cards.map(cardLabel).join(' ');
-}
-
-function roundDealtText(state: GameState): string {
-  return `Round ${state.round.number} dealt. Open Joker: ${cardLabel(state.round.openJoker)}`;
-}
-
-function describeAction(
-  before: GameState,
-  action: Action,
-  after: GameState,
-): Omit<LogEntry, 'id'>[] {
-  const entries: Omit<LogEntry, 'id'>[] = [];
-  const add = (text: string, tone: LogTone = 'neutral') => entries.push({ text, tone });
-
-  switch (action.type) {
-    case 'SHOW':
-      add(...showText(after, action.playerId));
-      break;
-    case 'TIMEOUT':
-      add(`${nameOf(before, action.playerId)} ran out of time`, 'danger');
-      // A timeout on an empty hand is a Show.
-      if (after.phase === 'ROUND_END' || after.phase === 'MATCH_END') {
-        add(...showText(after, action.playerId));
-      }
-      break;
-    case 'DROP': {
-      const hand = getPlayer(before, action.playerId).hand;
-      const dropped = hand.filter((c) => action.cardIds.includes(c.id));
-      const matched = after.phase !== 'AWAITING_DRAW';
-      add(
-        `${nameOf(before, action.playerId)} dropped ${labels(dropped)}${matched ? ': a match, no draw' : ''}`,
-        matched ? 'match' : 'neutral',
-      );
-      break;
-    }
-    case 'DRAW': {
-      const who = nameOf(before, action.playerId);
-      if (action.source === 'open') {
-        const card = before.round.openPile
-          .flatMap((g) => g.cards)
-          .find((c) => c.id === action.cardId);
-        add(`${who} took ${card ? cardLabel(card) : 'a card'} from the open pile`);
-      } else if (action.playerId === HUMAN_ID) {
-        const drawn = getPlayer(after, HUMAN_ID).hand.at(-1);
-        add(`You drew ${drawn ? cardLabel(drawn) : 'a card'}`);
-      } else {
-        add(`${who} drew from the closed pile`);
-      }
-      break;
-    }
-    case 'REENTER':
-      add(
-        `${nameOf(before, action.playerId)} re-entered at ${getPlayer(after, action.playerId).score}`,
-        'round',
-      );
-      break;
-    case 'NEXT_ROUND':
-      if (after.phase !== 'MATCH_END') add(roundDealtText(after), 'round');
-      break;
-  }
-
-  // A drop or draw that empties the closed pile triggers a reshuffle at the end of the turn.
-  if (
-    (action.type === 'DROP' || action.type === 'DRAW' || action.type === 'TIMEOUT') &&
-    after.round.number === before.round.number &&
-    after.round.closedPile.length > before.round.closedPile.length
-  ) {
-    add('The open pile was shuffled into a new closed pile');
-  }
-
-  if (after.lastRoundResult !== before.lastRoundResult && after.lastRoundResult) {
-    for (const p of after.lastRoundResult.players) {
-      if (p.eliminated) {
-        add(
-          p.playerId === HUMAN_ID
-            ? `You're out with ${p.scoreAfter}`
-            : `${nameOf(after, p.playerId)} is out with ${p.scoreAfter}`,
-          'danger',
-        );
-      }
-    }
-  }
-  if (after.phase === 'MATCH_END' && before.phase !== 'MATCH_END' && after.winnerId) {
-    add(
-      after.winnerId === HUMAN_ID
-        ? 'You win the match!'
-        : `${nameOf(after, after.winnerId)} wins the match`,
-      'show',
-    );
-  }
-  return entries;
-}
-
-function showText(after: GameState, callerId: PlayerId): [string, LogTone] {
-  const result = after.lastRoundResult!;
-  const who = nameOf(after, callerId);
-  const caller = result.players.find((p) => p.playerId === callerId)!;
-  return result.outcome === 'good'
-    ? [`${who} called Show with ${caller.handTotal}: Good Show`, 'show']
-    : [`${who} called Show with ${caller.handTotal}: Bad Show, +${caller.points}`, 'danger'];
 }

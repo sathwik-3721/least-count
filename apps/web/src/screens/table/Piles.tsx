@@ -1,7 +1,9 @@
-import { motion } from 'motion/react';
+import { useRef, type Ref } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { rankLabel, type Card as CardData, type PlayerView } from '@least-count/engine';
 import { isWildIn, playerById } from '../../game/view';
-import { Card, cardAccessibleName, Pill, StarIcon } from '../../ui';
+import { Card, cardAccessibleName, CheckIcon, Pill, StarIcon, tilt } from '../../ui';
+import { isDrawGesture } from './useHandDrag';
 
 export interface PilesProps {
   view: PlayerView;
@@ -9,19 +11,33 @@ export interface PilesProps {
   /** Set when it's your turn to draw. */
   onDrawClosed?: (() => void) | undefined;
   onTakeOpen?: ((card: CardData) => void) | undefined;
+  /** The open pile, as the target for cards dragged from the hand. */
+  dropZoneRef?: Ref<HTMLDivElement> | undefined;
+  /** While cards are dragged from the hand: what releasing them would do. */
+  dropHint?: { text: string; matching: boolean; over: boolean } | null | undefined;
 }
 
 const CARD_W = 'w-14 sm:w-18 md:w-20';
+/** How many buried cards peek out from under the open pile. */
+const BURIED_SHOWN = 3;
 
 /** The closed pile with the Open Joker tucked under it, and the open (discard) pile. */
-export function Piles({ view, fourColor, onDrawClosed, onTakeOpen }: PilesProps) {
+export function Piles({
+  view,
+  fourColor,
+  onDrawClosed,
+  onTakeOpen,
+  dropZoneRef,
+  dropHint,
+}: PilesProps) {
   const pile = view.openPile;
   const top = pile.at(-1);
   const below = pile.at(-2);
   const pickableIds = new Set(view.pickableCards.map((c) => c.id));
-  const olderCount = pile.slice(0, -2).reduce((n, g) => n + g.cards.length, 0);
+  const buried = pile.slice(0, -2).flatMap((g) => g.cards);
   const nameOf = (id: string | null) =>
     id === null ? 'Start card' : id === view.you ? 'You' : (playerById(view, id)?.name ?? '');
+  const dragged = useRef(false);
 
   return (
     <div className="flex items-start justify-center gap-6 sm:gap-10">
@@ -37,22 +53,49 @@ export function Piles({ view, fourColor, onDrawClosed, onTakeOpen }: PilesProps)
               className={`${CARD_W} rotate-90`}
             />
           </div>
-          <button
+          <motion.button
             type="button"
             disabled={!onDrawClosed}
-            onClick={onDrawClosed}
+            onPointerDown={() => (dragged.current = false)}
+            onClick={() => {
+              if (!dragged.current) onDrawClosed?.();
+            }}
             aria-label={`Closed pile, ${view.closedCount} cards${onDrawClosed ? ': draw a card' : ''}`}
-            className={`relative block rounded-lg ${onDrawClosed ? 'cursor-pointer' : 'cursor-default'}`}
+            whileHover={onDrawClosed ? { y: -4 } : {}}
+            whileTap={onDrawClosed ? { scale: 0.97 } : {}}
+            // Drag the top card down toward your hand to draw it.
+            drag={onDrawClosed ? 'y' : false}
+            dragSnapToOrigin
+            dragElastic={0.5}
+            onDragStart={() => (dragged.current = true)}
+            onDragEnd={(_, info) => {
+              if (isDrawGesture(info.offset.y, info.velocity.y)) onDrawClosed?.();
+            }}
+            transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
+            className={`relative block rounded-lg ${onDrawClosed ? 'cursor-grab' : 'cursor-default'}`}
           >
+            {view.closedCount > 2 && (
+              <Card
+                faceDown
+                size="fluid"
+                className={`${CARD_W} absolute top-2 left-2 opacity-80`}
+              />
+            )}
             {view.closedCount > 1 && (
               <Card faceDown size="fluid" className={`${CARD_W} absolute top-1 left-1`} />
             )}
             <Card
               faceDown
               size="fluid"
-              className={`${CARD_W} relative ${onDrawClosed ? 'animate-pulse shadow-glow-valid' : ''}`}
+              className={`${CARD_W} relative ${onDrawClosed ? 'shadow-glow-valid' : ''}`}
             />
-          </button>
+            {onDrawClosed && (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -inset-1.5 animate-ring-breathe rounded-xl border-2 border-valid"
+              />
+            )}
+          </motion.button>
         </div>
         <span className="numeric text-xs text-text">
           {onDrawClosed ? <strong className="text-valid">Draw</strong> : `${view.closedCount} left`}
@@ -62,9 +105,29 @@ export function Piles({ view, fourColor, onDrawClosed, onTakeOpen }: PilesProps)
         </Pill>
       </div>
 
-      {/* Open pile: the last two drops, side by side */}
-      <div className="flex flex-col items-center gap-2" aria-label="Open pile">
-        <div className="flex items-end gap-3">
+      {/* Open pile: the last two drops side by side, over a few buried cards */}
+      <div className="flex flex-col items-center gap-2">
+        <div ref={dropZoneRef} aria-label="Open pile" className="relative flex items-end gap-3">
+          {buried.length > 0 && (
+            <div aria-hidden className="absolute inset-0 -z-0 flex items-end justify-center">
+              {buried.slice(-BURIED_SHOWN).map((card, i) => (
+                <span
+                  key={card.id}
+                  className="absolute bottom-6"
+                  style={{
+                    transform: `translateX(${(i - 1) * 6}px) rotate(${tilt(card.id, 10)}deg)`,
+                  }}
+                >
+                  <Card
+                    card={card}
+                    size="fluid"
+                    className={`${CARD_W} brightness-75`}
+                    fourColor={fourColor}
+                  />
+                </span>
+              ))}
+            </div>
+          )}
           {below && (
             <DropGroupView
               cards={below.cards}
@@ -85,9 +148,33 @@ export function Piles({ view, fourColor, onDrawClosed, onTakeOpen }: PilesProps)
               fourColor={fourColor}
             />
           )}
+
+          <AnimatePresence>
+            {dropHint && (
+              <motion.div
+                aria-hidden
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: dropHint.over ? 1.05 : 1 }}
+                exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.12 } }}
+                transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
+                className={`pointer-events-none absolute -inset-4 rounded-2xl border-2 border-dashed ${
+                  dropHint.matching ? 'border-valid' : 'border-primary'
+                } ${dropHint.over ? (dropHint.matching ? 'bg-valid/15' : 'bg-primary/15') : ''}`}
+              >
+                <span
+                  className={`absolute -top-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${
+                    dropHint.matching ? 'bg-valid text-bg' : 'bg-primary text-on-primary'
+                  }`}
+                >
+                  {dropHint.matching && <CheckIcon />}
+                  {dropHint.text}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-        {olderCount > 0 && (
-          <span className="numeric text-xs text-text-muted">+{olderCount} older</span>
+        {buried.length > 0 && (
+          <span className="numeric text-xs text-text-muted">+{buried.length} older</span>
         )}
       </div>
     </div>
@@ -113,17 +200,26 @@ function DropGroupView({
   pickable?: Set<string> | undefined;
   onPick?: ((card: CardData) => void) | undefined;
 }) {
+  const dragged = useRef(false);
+  const anyPickable = cards.some((c) => pickable?.has(c.id)) && onPick !== undefined;
+
   return (
-    <figure className={`flex flex-col items-center gap-1.5 ${dim ? 'opacity-60' : ''}`}>
-      <div className="flex -space-x-8 sm:-space-x-10">
+    <figure
+      className={`relative flex flex-col items-center gap-1.5 transition-opacity duration-200 ${dim ? 'opacity-60' : ''}`}
+    >
+      {/* Pickable cards fan apart, so each one is easy to grab. */}
+      <div
+        className={`flex transition-[gap] duration-200 ${anyPickable ? '-space-x-4 sm:-space-x-5' : '-space-x-8 sm:-space-x-10'}`}
+      >
         {cards.map((card) => {
           const canPick = pickable?.has(card.id) && onPick;
+          const wild = isWildIn(view, card);
           const face = (
             <Card
               card={card}
               size="fluid"
               className={`${CARD_W} ${canPick ? 'shadow-glow-valid' : ''}`}
-              wild={isWildIn(view, card)}
+              wild={wild}
               fourColor={fourColor}
             />
           );
@@ -131,19 +227,39 @@ function DropGroupView({
             <motion.div
               key={card.id}
               layoutId={card.id}
-              initial={{ opacity: 0, scale: 0.7, y: -30 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+              initial={{ opacity: 0, scale: 0.92, y: -20 }}
+              animate={{ opacity: 1, scale: 1, y: 0, rotate: canPick ? 0 : tilt(card.id) }}
+              transition={{ type: 'spring', duration: 0.35, bounce: 0.1 }}
+              className="relative"
             >
               {canPick ? (
-                <button
+                <motion.button
                   type="button"
-                  onClick={() => onPick(card)}
-                  className="block cursor-pointer rounded-lg transition-transform hover:-translate-y-1"
-                  aria-label={`Take ${cardAccessibleName(card, isWildIn(view, card))}`}
+                  onPointerDown={() => (dragged.current = false)}
+                  onClick={() => {
+                    if (!dragged.current) onPick(card);
+                  }}
+                  whileHover={{ y: -6 }}
+                  whileTap={{ scale: 0.97 }}
+                  drag="y"
+                  dragSnapToOrigin
+                  dragElastic={0.5}
+                  onDragStart={() => (dragged.current = true)}
+                  onDragEnd={(_, info) => {
+                    if (isDrawGesture(info.offset.y, info.velocity.y)) onPick(card);
+                  }}
+                  transition={{ type: 'spring', duration: 0.25, bounce: 0 }}
+                  className="relative block cursor-grab rounded-lg"
+                  aria-label={`Take ${cardAccessibleName(card, wild)}`}
                 >
+                  <span
+                    aria-hidden
+                    className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-valid px-2 py-px text-[11px] font-bold text-bg shadow-card"
+                  >
+                    Take
+                  </span>
                   {face}
-                </button>
+                </motion.button>
               ) : (
                 face
               )}
