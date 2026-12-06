@@ -20,7 +20,7 @@ import {
 export default function Preview() {
   const [fourColor, setFourColor] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>(['1-S7']);
+  const [selected, setSelected] = useState<string[]>(['0-S7']);
 
   const deck = buildDeck(1);
   const find = (suit: Suit, rank: Rank) =>

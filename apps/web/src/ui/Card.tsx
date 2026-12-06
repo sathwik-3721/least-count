@@ -3,7 +3,8 @@ import { rankLabel, type Card as CardData, type Rank } from '@least-count/engine
 import { cardAccessibleName, suitFill } from './cardText';
 import { SuitShape } from './suits';
 
-export type CardSize = 'sm' | 'md' | 'lg';
+/** `fluid` sets no width, so the caller's className can (e.g. responsive widths). */
+export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'fluid';
 
 export interface CardProps {
   /** The card to show. Leave it out (or set `faceDown`) to show the back. */
@@ -20,9 +21,11 @@ export interface CardProps {
 }
 
 const SIZES: Record<CardSize, string> = {
+  xs: 'w-8',
   sm: 'w-12',
   md: 'w-18',
   lg: 'w-24',
+  fluid: '',
 };
 
 /**
