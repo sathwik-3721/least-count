@@ -6,6 +6,7 @@ import {
   seedRng,
   type RuleConfig,
 } from '@least-count/engine';
+import { formatLogEntry } from '@least-count/protocol';
 import {
   applySoloAction,
   finishMatchInstantly,
@@ -85,7 +86,7 @@ describe('turn flow', () => {
     if (!draw.ok) throw new Error(draw.error.message);
     game = draw.game;
     expect(game.turnStartedAt).toBe(20); // next player's turn
-    expect(game.log.at(-1)!.text).toMatch(/^You drew /);
+    expect(formatLogEntry(game.log.at(-1)!, HUMAN_ID, () => '')).toMatch(/^You drew /);
 
     expect(nextBotStep(game)?.playerId).toBe('bot1');
     game = settleBots(game, 30);
@@ -102,7 +103,7 @@ describe('turn flow', () => {
     const game = startSoloGame(setup(), 4, 0);
     const result = applySoloAction(game, { type: 'TIMEOUT', playerId: HUMAN_ID }, 30_000);
     if (!result.ok) throw new Error(result.error.message);
-    expect(result.game.log.at(-1)!.text).toBe('You ran out of time');
+    expect(formatLogEntry(result.game.log.at(-1)!, HUMAN_ID, () => '')).toBe('You ran out of time');
     expect(result.game.state.currentPlayerId).toBe('bot1');
   });
 });

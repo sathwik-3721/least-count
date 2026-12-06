@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import type { BotLevel, PlayerId } from '@least-count/engine';
+import type { ClientAction, RoomView } from '@least-count/protocol';
+import type { Prefs } from '../../game/storage';
+import type { Online } from '../../net/useOnline';
+import { Button } from '../../ui';
+import { MatchEnd } from '../MatchEnd';
+import { TableView } from '../table/TableView';
+
+export interface OnlineGameProps {
+  room: RoomView;
+  online: Online;
+  prefs: Prefs;
+}
+
+/** Online play: the table, driven by the server's view of the match. */
+export function OnlineGame({ room, online, prefs }: OnlineGameProps) {
+  const [error, setError] = useState<string | null>(null);
+  const game = room.game!;
+  const isHost = room.you === room.hostId;
+  const host = room.seats.find((s) => s.id === room.hostId);
+
+  const botLevels: Record<PlayerId, BotLevel> = {};
+  const seatNotes: Record<PlayerId, 'offline' | 'standIn'> = {};
+  for (const seat of room.seats) {
+    if (seat.kind === 'bot' && seat.botLevel) botLevels[seat.id] = seat.botLevel;
+    if (seat.botControlled) seatNotes[seat.id] = 'standIn';
+    else if (!seat.connected) seatNotes[seat.id] = 'offline';
+  }
+
+  async function act(move: ClientAction) {
+    const result = await online.act(move);
+    setError(result.ok ? null : result.error);
+    return result.ok;
+  }
+
+  return (
+    <TableView
+      view={game}
+      log={room.log}
+      fourColor={prefs.fourColor}
+      botLevels={botLevels}
+      seatNotes={seatNotes}
+      // The server says how long ago the turn began; count from there on this device's clock.
+      turnStartedAt={online.receivedAt - room.turnElapsedMs}
+      countdownRunning={game.phase === 'ROUND_END'}
+      act={act}
+      error={error}
+      clearError={() => setError(null)}
+      nextRound={isHost ? () => void online.nextRound() : undefined}
+      notice={online.connection === 'online' ? null : 'Reconnecting…'}
+      leaveWarning="A bot will take your seat for the rest of this match."
+      onLeave={() => void online.leave()}
+      matchEnd={
+        <MatchEnd
+          view={game}
+          bots={botLevels}
+          actions={
+            <>
+              {isHost ? (
+                <Button variant="primary" size="lg" onClick={() => void online.backToLobby()}>
+                  Back to the lobby
+                </Button>
+              ) : (
+                <p className="flex min-h-12 items-center text-text-muted">
+                  Waiting for {host?.name ?? 'the host'} to start another game…
+                </p>
+              )}
+              <Button variant="ghost" onClick={() => void online.leave()}>
+                Leave room
+              </Button>
+            </>
+          }
+        />
+      }
+    />
+  );
+}

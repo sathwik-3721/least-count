@@ -6,6 +6,7 @@ import {
   type PlayerView,
   type PublicPlayer,
 } from '@least-count/engine';
+import { formatLogEntry, type LogEntry } from '@least-count/protocol';
 
 /** Small read-only helpers over a PlayerView, for the table UI. */
 
@@ -54,4 +55,14 @@ export function playerById(view: PlayerView, id: PlayerId | null): PublicPlayer 
 export function opponentsInSeatOrder(view: PlayerView): PublicPlayer[] {
   const me = view.players.findIndex((p) => p.id === view.you);
   return [...view.players.slice(me + 1), ...view.players.slice(0, me)];
+}
+
+/** A log entry as this player reads it ("You dropped 7♠" / "Ravi dropped 7♠"). */
+export function logText(view: PlayerView, entry: LogEntry): string {
+  return formatLogEntry(entry, view.you, (id) => playerById(view, id)?.name ?? 'Someone');
+}
+
+/** You're eliminated and can't come back this match: you can only watch. */
+export function isOut(view: PlayerView): boolean {
+  return playerById(view, view.you)?.status === 'eliminated' && !view.canReenter;
 }

@@ -1,0 +1,307 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chooseBotAction, seedRng, type PlayerId } from '@least-count/engine';
+import { NEXT_ROUND_SECONDS, SEAT_HOLD_SECONDS, type ClientAction } from '@least-count/protocol';
+import { systemClock } from './clock';
+import { Room, RoomError } from './Room';
+
+const HOST = { token: 'host-token-0000000', name: 'Asha' };
+const T2 = 'guest-token-00000002';
+const T3 = 'guest-token-00000003';
+
+/** A deterministic stand-in for Math.random. */
+function sequence(seed = 1) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function makeRoom() {
+  const events = {
+    changes: 0,
+    removed: [] as { playerId: PlayerId; reason: string }[],
+    closed: false,
+  };
+  const room = new Room('ABCDE', HOST, {
+    clock: systemClock,
+    random: sequence(),
+    events: {
+      onChange: () => events.changes++,
+      onSeatRemoved: (_r, playerId, reason) => events.removed.push({ playerId, reason }),
+      onClose: () => (events.closed = true),
+    },
+  });
+  return { room, events, host: room.hostId };
+}
+
+/** Plays `playerId`'s turn the way a Medium bot would. */
+function autoplay(room: Room, playerId: PlayerId) {
+  const view = room.view(playerId).game!;
+  const decision = chooseBotAction(view, 'medium', seedRng(view.turnNumber));
+  if (!decision) return false;
+  const a = decision.action;
+  const move: ClientAction =
+    a.type === 'DROP'
+      ? { type: 'DROP', cardIds: a.cardIds }
+      : a.type === 'DRAW'
+        ? a.source === 'open'
+          ? { type: 'DRAW', source: 'open', cardId: a.cardId }
+          : { type: 'DRAW', source: 'closed' }
+        : { type: a.type as 'SHOW' | 'REENTER' };
+  room.act(playerId, move);
+  return true;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('seats', () => {
+  it('makes the creator host and lets others join', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'Asha');
+    const view = room.view(guest);
+    expect(view.hostId).toBe(host);
+    expect(view.seats.map((s) => s.name)).toEqual(['Asha', 'Asha 2']);
+    expect(room.join(T2, 'Someone else')).toBe(guest); // same tab, same seat
+  });
+
+  it('names blank players by seat', () => {
+    const { room } = makeRoom();
+    const guest = room.join(T2, '   ');
+    expect(room.view(guest).seats[1]!.name).toBe('Player 2');
+  });
+
+  it('refuses to join a locked, full or started room', () => {
+    const { room, host } = makeRoom();
+    room.update(host, { locked: true });
+    expect(() => room.join(T2, 'B')).toThrow('locked');
+    room.update(host, { locked: false });
+    for (let i = 0; i < 7; i++) room.addBot(host, 'easy');
+    expect(() => room.join(T2, 'B')).toThrow('full');
+  });
+
+  it('keeps host actions for the host', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    expect(() => room.addBot(guest, 'easy')).toThrow(RoomError);
+    expect(() => room.update(guest, { config: { showLimit: 7 } })).toThrow('Only the host');
+    expect(() => room.start(guest)).toThrow('Only the host');
+    expect(() => room.update(host, { config: { showLimit: 6 as 5 } })).toThrow('not allowed');
+    room.update(host, { config: { showLimit: 7 } });
+    expect(room.view(guest).config.showLimit).toBe(7);
+  });
+
+  it('adds named bots, changes their level and removes them', () => {
+    const { room, host } = makeRoom();
+    room.addBot(host, 'easy');
+    room.addBot(host, 'hard');
+    const [, ravi, lakshmi] = room.view(host).seats;
+    expect([ravi!.name, lakshmi!.name]).toEqual(['Ravi', 'Lakshmi']);
+    room.setBotLevel(host, ravi!.id, 'medium');
+    expect(room.view(host).seats[1]!.botLevel).toBe('medium');
+    room.kick(host, ravi!.id);
+    expect(room.view(host).seats.map((s) => s.name)).toEqual(['Asha', 'Lakshmi']);
+  });
+
+  it('tells a kicked player and frees the seat in the lobby', () => {
+    const { room, host, events } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.kick(host, guest);
+    expect(events.removed).toEqual([{ playerId: guest, reason: 'kicked' }]);
+    expect(room.hasSeat(guest)).toBe(false);
+  });
+
+  it('transfers host', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.transferHost(host, guest);
+    expect(room.hostId).toBe(guest);
+    expect(() => room.addBot(host, 'easy')).toThrow('Only the host');
+  });
+});
+
+describe('connections', () => {
+  it('frees a lobby seat after the hold and passes the host on', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.disconnect(host);
+    expect(room.view(guest).seats[0]!.connected).toBe(false);
+    vi.advanceTimersByTime(SEAT_HOLD_SECONDS * 1000 - 1);
+    expect(room.hasSeat(host)).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(room.hasSeat(host)).toBe(false);
+    expect(room.hostId).toBe(guest);
+  });
+
+  it('gives the seat back if the player returns within the hold', () => {
+    const { room, host } = makeRoom();
+    room.disconnect(host);
+    vi.advanceTimersByTime(30_000);
+    expect(room.resume(HOST.token)).toBe(host);
+    vi.advanceTimersByTime(60_000);
+    expect(room.hasSeat(host)).toBe(true);
+    expect(room.view(host).seats[0]!.connected).toBe(true);
+  });
+
+  it('refuses to resume an unknown token', () => {
+    const { room } = makeRoom();
+    expect(() => room.resume('nobody-0000000000')).toThrow('gone');
+  });
+
+  it('closes when the last player leaves', () => {
+    const { room, host, events } = makeRoom();
+    room.addBot(host, 'easy');
+    room.leave(host);
+    expect(events.closed).toBe(true);
+  });
+
+  it('closes when the last player stays away past the hold', () => {
+    const { room, host, events } = makeRoom();
+    room.disconnect(host);
+    vi.advanceTimersByTime(SEAT_HOLD_SECONDS * 1000);
+    expect(events.closed).toBe(true);
+  });
+});
+
+describe('playing', () => {
+  function startedWithBot() {
+    const made = makeRoom();
+    made.room.addBot(made.host, 'medium');
+    made.room.update(made.host, { config: { turnTimerSeconds: 0 } });
+    made.room.start(made.host);
+    return made;
+  }
+
+  it('needs two players to start', () => {
+    const { room, host } = makeRoom();
+    expect(() => room.start(host)).toThrow('at least 2');
+  });
+
+  it("never shows a player anyone else's cards", () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.start(host);
+    const guestHand = room.state!.players[1]!.hand;
+    const hostView = JSON.stringify(room.view(host));
+    for (const card of guestHand) expect(hostView).not.toContain(`"${card.id}"`);
+    expect(room.view(guest).game!.hand).toEqual(guestHand);
+    expect(hostView).not.toContain('rngState');
+    expect(hostView).not.toContain('closedPile');
+  });
+
+  it('lets bots move on their own after a thinking delay', () => {
+    const { room, host } = startedWithBot();
+    expect(room.view(host).game!.currentPlayerId).toBe(host);
+    autoplay(room, host);
+    if (room.view(host).game!.phase === 'AWAITING_DRAW') autoplay(room, host);
+    const bot = room.view(host).seats[1]!.id;
+    expect(room.view(host).game!.currentPlayerId).toBe(bot);
+    vi.advanceTimersByTime(5_000);
+    const game = room.view(host).game!;
+    expect(game.currentPlayerId === host || game.phase === 'ROUND_END').toBe(true);
+  });
+
+  it('rejects moves out of turn with a readable error', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.start(host);
+    expect(() => room.act(guest, { type: 'SHOW' })).toThrow(RoomError);
+  });
+
+  it('runs the turn timer', () => {
+    const { room, host } = makeRoom();
+    room.join(T2, 'B');
+    room.update(host, { config: { turnTimerSeconds: 15 } });
+    room.start(host);
+    vi.advanceTimersByTime(14_999);
+    expect(room.view(host).game!.currentPlayerId).toBe(host);
+    vi.advanceTimersByTime(1);
+    expect(room.view(host).game!.currentPlayerId).not.toBe(host);
+    expect(
+      room.view(host).log.some((e) => e.actorId === host && e.text === 'ran out of time'),
+    ).toBe(true);
+  });
+
+  it('lets a bot stand in for a player who stays away, until they return', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.update(host, { config: { turnTimerSeconds: 0 } });
+    room.start(host);
+    room.disconnect(host);
+    vi.advanceTimersByTime(SEAT_HOLD_SECONDS * 1000);
+    expect(room.view(guest).seats[0]!.botControlled).toBe(true);
+    expect(room.hostId).toBe(guest);
+    vi.advanceTimersByTime(3_000);
+    expect(room.view(guest).game!.currentPlayerId).not.toBe(host); // the stand-in played
+
+    room.resume(HOST.token);
+    expect(room.view(host).seats[0]!.botControlled).toBe(false);
+  });
+
+  it('only hands a disconnected player’s seat to a bot mid-game', () => {
+    const { room, host, events } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.join(T3, 'C');
+    room.start(host);
+    expect(() => room.kick(host, guest)).toThrow('disconnected');
+    room.disconnect(guest);
+    room.kick(host, guest);
+    const seat = room.view(host).seats[1]!;
+    expect(seat.kind).toBe('bot');
+    expect(events.removed).toEqual([{ playerId: guest, reason: 'kicked' }]);
+    expect(() => room.resume(T2)).toThrow('gone');
+  });
+
+  it('plays a whole match: rounds deal themselves, then everyone returns to the lobby', () => {
+    const { room, host } = makeRoom();
+    room.addBot(host, 'easy');
+    room.addBot(host, 'hard');
+    room.update(host, { config: { turnTimerSeconds: 0, eliminationScore: 100 } });
+    room.start(host);
+
+    let sawRoundEnd = false;
+    for (let i = 0; i < 20_000; i++) {
+      const game = room.view(host).game!;
+      if (game.phase === 'MATCH_END') break;
+      if (game.phase === 'ROUND_END') {
+        sawRoundEnd = true;
+        if (game.canReenter) autoplay(room, host);
+        vi.advanceTimersByTime(NEXT_ROUND_SECONDS * 1000);
+      } else if (game.currentPlayerId === host) {
+        autoplay(room, host);
+      } else {
+        vi.advanceTimersByTime(1_000);
+      }
+    }
+    expect(sawRoundEnd).toBe(true);
+    expect(room.view(host).game!.phase).toBe('MATCH_END');
+
+    room.backToLobby(host);
+    const view = room.view(host);
+    expect(view.status).toBe('lobby');
+    expect(view.game).toBeNull();
+    expect(view.seats).toHaveLength(3);
+  });
+
+  it('lets the host deal the next round early', () => {
+    const { room, host } = makeRoom();
+    room.join(T2, 'B');
+    room.update(host, { config: { showLimit: 'any', turnTimerSeconds: 0 } });
+    room.start(host);
+    room.act(host, { type: 'SHOW' });
+    expect(room.view(host).game!.phase).toBe('ROUND_END');
+    room.nextRound(host);
+    expect(room.view(host).game!.roundNumber).toBe(2);
+  });
+
+  it("doesn't change rules mid-game", () => {
+    const { room, host } = startedWithBot();
+    expect(() => room.update(host, { config: { showLimit: 7 } })).toThrow('between games');
+    expect(() => room.addBot(host, 'easy')).toThrow('game is over');
+  });
+});

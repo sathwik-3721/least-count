@@ -1,17 +1,17 @@
+import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { BotLevel, PlayerView } from '@least-count/engine';
-import { AlertIcon, BotIcon, Button, CrownIcon, Panel } from '../ui';
+import { AlertIcon, BotIcon, CrownIcon, Panel } from '../ui';
 
 export interface MatchEndProps {
   view: PlayerView;
   bots: Readonly<Record<string, BotLevel>>;
-  onPlayAgain: () => void;
-  onChangeSetup: () => void;
-  onHome: () => void;
+  /** The buttons under the standings (they differ between solo and online play). */
+  actions: ReactNode;
 }
 
 /** The winner and final standings. */
-export function MatchEnd({ view, bots, onPlayAgain, onChangeSetup, onHome }: MatchEndProps) {
+export function MatchEnd({ view, bots, actions }: MatchEndProps) {
   const winner = view.players.find((p) => p.id === view.winnerId);
   const youWon = view.winnerId === view.you;
   // Winner first, then the rest by score (lowest is best).
@@ -66,15 +66,7 @@ export function MatchEnd({ view, bots, onPlayAgain, onChangeSetup, onHome }: Mat
         </ol>
       </Panel>
 
-      <div className="flex flex-wrap justify-center gap-3">
-        <Button variant="primary" size="lg" onClick={onPlayAgain}>
-          Play again
-        </Button>
-        <Button onClick={onChangeSetup}>Change setup</Button>
-        <Button variant="ghost" onClick={onHome}>
-          Home
-        </Button>
-      </div>
+      <div className="flex flex-wrap justify-center gap-3">{actions}</div>
     </main>
   );
 }

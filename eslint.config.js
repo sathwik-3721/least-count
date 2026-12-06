@@ -19,9 +19,9 @@ export default tseslint.config(
       ],
     },
   },
-  // The engine must stay pure: no DOM, no Node APIs, no UI or network imports.
+  // The engine and protocol must stay pure: no DOM, no Node APIs, no UI or network imports.
   {
-    files: ['packages/engine/src/**/*.ts'],
+    files: ['packages/*/src/**/*.ts'],
     languageOptions: { globals: {} },
     rules: {
       'no-restricted-imports': [

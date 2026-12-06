@@ -22,23 +22,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Web and server together (web on :5173, server on :3001) | `npm run dev` |
 | Build all workspaces | `npm run build` |
 | Typecheck all workspaces | `npm run typecheck` |
-| All tests (Vitest projects: `engine`, `server`, `web`) | `npm test` |
+| All tests (Vitest projects: `engine`, `protocol`, `server`, `web`) | `npm test` |
 | Design-system preview | `npm run dev`, then open `http://localhost:5173/#/preview` |
 | One project | `npx vitest run --project engine` |
 | One test by name | `npx vitest run -t "health check"` |
 | Lint / format | `npm run lint` / `npm run format` (Markdown is excluded from Prettier) |
 | Bot simulation (1,000 random tables + win-rate table, ~1 min) | `npm run sim -w @least-count/engine [matches]` |
+| Networked smoke test: 3 players and a bot play a full match against a running server (~3 min) | `npm run dev`, then `npm run smoke -w @least-count/server [url]` (default `http://localhost:5173`) |
+| Open the dev site to phones on your network | `npm run dev -w @least-count/web -- --host` (Socket.io is proxied, so only port 5173 is needed) |
 
 ## Architecture
 
 ```
 packages/engine   @least-count/engine: pure TS game engine (no dependencies)
-apps/server       @least-count/server: Node HTTP + Socket.io, runs the engine on the server
-apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motion (the `motion` package); solo play vs bots
+packages/protocol @least-count/protocol: Socket.io message types, room constants, the move log (pure)
+apps/server       @least-count/server: Node HTTP + Socket.io rooms; runs matches with the engine
+apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motion (the `motion` package); solo and online play
 ```
 
 - **The engine is the single source of truth for rules.** The server, single-player mode, and bots all call the same engine. Keep game logic out of `apps/*`.
-- **The engine must stay pure and deterministic.** ESLint (`eslint.config.js`) blocks React, Socket.io, and Node imports, DOM and `process` globals, `Math.random`, and `Date.now` in `packages/engine/src`. Randomness comes from a seeded RNG stored in the game state, and time is passed in through actions.
+- **The engine must stay pure and deterministic.** ESLint (`eslint.config.js`) blocks React, Socket.io, and Node imports, DOM and `process` globals, `Math.random`, and `Date.now` in `packages/engine/src` and `packages/protocol/src`. Randomness comes from a seeded RNG stored in the game state, and time is passed in through actions.
 - **The engine ships TypeScript source, not a build.** Its `exports` point at `src/index.ts`. Vite and tsx compile it directly, and the server build (`apps/server/tsup.config.ts`) bundles it in with `noExternal`.
 - **The server is authoritative.** Clients only ever receive their own per-player view of the game, never other players' hands or the deck order. `createApp()` in `apps/server/src/app.ts` builds the server without starting it, so tests can listen on port 0.
 - **TypeScript is strict** (`tsconfig.base.json`), including `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, and `verbatimModuleSyntax` (so use `import type` for types). Each workspace has its own `tsconfig.json` and is typechecked with `tsc` (no emit).
@@ -80,11 +83,44 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - The next-round countdown (`NEXT_ROUND_SECONDS`) pauses while the human has a re-entry choice.
 - **`game/view.ts`** holds UI helpers over a `PlayerView`: hand sorting, wild checks, the matching-drop check and same-rank multi-select.
 - **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
-- **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `Table.tsx`), with a scoreboard drawer on the right.
+- **Layout:** below `md`, opponents sit in a wrapped row above a rounded felt. From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`), with a scoreboard drawer on the right.
 - **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
 - **Tests:**
   - `game/solo.test.ts` plays whole matches with the human seat on autopilot.
   - `screens/table/render.test.tsx` plays a match and renders every table component at sampled steps, so a render crash in any phase fails the build.
+
+### Multiplayer (`apps/server/src/rooms`, `apps/web/src/net`, `apps/web/src/screens/online`)
+
+- **`packages/protocol`** is the contract between browser and server.
+  - It defines the typed Socket.io events (`ClientToServerEvents` / `ServerToClientEvents`), `RoomView`, `ClientAction` (a move without `playerId`; `toEngineAction` adds it), the room-code rules and the timing constants.
+  - Every client request takes an ack callback and gets back `{ ok: true } | { ok: false, error }`.
+- **The move log** (`protocol/src/log.ts`) is shared by solo and online play.
+  - Each entry has an `actorId` plus the rest of the sentence, so every reader sees "You…" or "Ravi…" (`formatLogEntry`, and `logText` in `web/src/game/view.ts`).
+  - A closed-pile draw also carries `privateText` ("drew 4♦"). `logFor()` strips it from everyone else's copy, so never send the raw log.
+- **`Room`** (`server/src/rooms/Room.ts`) owns one room: seats, host settings and the running match. It has no Socket.io code.
+  - Time, randomness and outgoing events are injected (`Clock`, `random`, `RoomEvents`), so `Room.test.ts` drives everything with Vitest fake timers.
+  - One game timer moves the match on: a bot's move (after a thinking delay), the human turn timer (TIMEOUT), or the next deal `NEXT_ROUND_SECONDS` after a Show. `scheduleGameTimer()` re-arms it after every change.
+  - Rule breaks throw `RoomError`, whose message goes back to the player. Anything else is logged and answered with a generic error.
+  - Only `view(playerId)` leaves the room. `state` is for tests.
+- **Seats and reconnects:** each browser tab keeps a secret token in `sessionStorage` (`web/src/net/session.ts`), so a refresh resumes the same seat (`room:resume`), and each tab is its own player.
+  - A dropped player's seat is held for `SEAT_HOLD_SECONDS` (60). After that, a lobby seat is freed; mid-game, a Medium bot plays the seat (`botControlled`) until the player returns.
+  - Leaving mid-game, or being removed by the host (allowed only once disconnected), turns the seat into a bot for good: engine seats can't change mid-match.
+  - The host role passes to a connected player when the host leaves or their hold runs out. The room closes when no humans are left.
+  - A duplicated tab shares the token: the newest tab takes the seat, and the old one gets `room:removed` with `replaced`.
+- **Socket layer** (`rooms/socket.ts`):
+  - It validates every payload (`validate.ts`) and maps sockets to seats.
+  - After each room change, it sends each connected player their own `RoomView`.
+  - `maxHttpBufferSize` is kept small, and the number of rooms is capped (`MAX_ROOMS`).
+- **Clock skew:** the server sends `turnElapsedMs`, not a timestamp. The client adds it to the moment the state arrived, so timers look right whatever each device's clock says.
+- **Web:**
+  - `net/useOnline.ts` holds the one socket for the online screens, resumes the saved room on every (re)connect, and turns requests into promises (8 s timeout).
+  - `screens/online/Online.tsx` picks the entry form, the lobby or `OnlineGame`.
+- **One table for both modes:** `screens/table/TableView.tsx` only shows a `PlayerView` and reports `ClientAction`s.
+  - `Table.tsx` (solo) and `OnlineGame.tsx` (online) drive it.
+  - Differences come in as props: `nextRound` only for whoever may deal, `seatNotes` for offline players, and the `matchEnd` buttons.
+- **Invite links** are `#/join/CODE`. On start, `App.tsx` opens the online screens for an invite link, or when this tab has a saved room.
+- **Dev wiring:** Vite proxies `/socket.io` to the server on :3001, so the browser always talks to its own origin. In production, set `VITE_SERVER_URL` at build time and `CORS_ORIGINS` on the server.
+- **Dependencies:** the root `package.json` uses `overrides` to pin `ws` to ≥ 8.23.1. `socket.io-client`'s `engine.io-client` asks for a `ws` range with a known DoS bug. Run `npm audit` after changing Socket.io versions.
 
 ### How the engine works (`packages/engine/src`)
 
@@ -111,6 +147,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 ## Status
 
 - **Phases 0–2 (scaffold, engine core, bots): done**, merged to `main`.
-- **Phase 3 (design system): done**, merged to `dev`.
-- **Phase 4 (solo table): done** on `feat/solo-table`, not yet committed. 153 tests pass. Not yet played through in a real browser.
-- **Next:** a `dev` → `main` PR for phases 3 and 4, then Phase 5 (multiplayer): Socket.io rooms, the lobby, a server-side timer and reconnects.
+- **Phases 3–4 (design system, solo table): done**, merged to `main`.
+- **Phase 5 (multiplayer): done** on `feat/multiplayer`, not yet committed. 187 tests pass, and `npm run smoke` played a full 3-player match through the dev proxy. Not yet clicked through in real browser tabs.
+- **Next:** Phase 6 (polish and deploy): accessibility and reduced-motion pass, loading and error states, deploy (web to a static host, server to Render or Fly.io), then a `dev` → `main` PR for phases 5 and 6.

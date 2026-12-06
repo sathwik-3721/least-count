@@ -11,6 +11,8 @@ export interface SeatProps {
   eliminationScore: number;
   fourColor: boolean;
   isWild: (card: PublicPlayer['knownCards'][number]) => boolean;
+  /** Online only: the player's connection dropped, or a bot is playing for them. */
+  note?: 'offline' | 'standIn' | null | undefined;
 }
 
 const LEVEL_SHORT: Record<BotLevel, string> = { easy: 'Easy', medium: 'Med', hard: 'Hard' };
@@ -25,13 +27,14 @@ export function Seat({
   eliminationScore,
   fourColor,
   isWild,
+  note = null,
 }: SeatProps) {
   const out = player.status === 'eliminated';
   const danger = !out && player.score >= eliminationScore * 0.8;
 
   return (
     <div
-      aria-label={`${player.name}${isTurn ? ', playing now' : ''}${out ? ', out' : ''}: ${player.cardCount} cards, ${player.score} points`}
+      aria-label={`${player.name}${isTurn ? ', playing now' : ''}${out ? ', out' : ''}${note === 'offline' ? ', offline' : note === 'standIn' ? ', a bot is playing for them' : ''}: ${player.cardCount} cards, ${player.score} points`}
       className={`relative flex w-[6.5rem] flex-col items-center gap-1 rounded-2xl border bg-panel/90 px-2 py-2 transition-shadow duration-300 sm:w-32 ${
         isTurn ? 'border-primary shadow-glow-primary' : 'border-panel-border'
       } ${out ? 'opacity-55' : ''}`}
@@ -70,6 +73,15 @@ export function Seat({
           {player.score}
         </span>
       </div>
+
+      {note && (
+        <span
+          className={`flex items-center gap-1 text-xs font-semibold ${note === 'offline' ? 'text-danger' : 'text-text-muted'}`}
+        >
+          {note === 'offline' ? <AlertIcon /> : <BotIcon />}
+          {note === 'offline' ? 'Offline' : 'Bot playing'}
+        </span>
+      )}
 
       {out ? (
         <span className="flex min-h-9 items-center gap-1 text-xs font-bold text-danger">

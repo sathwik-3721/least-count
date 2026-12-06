@@ -1,0 +1,279 @@
+import { useState } from 'react';
+import {
+  BOT_LEVELS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  type BotLevel,
+  type RuleConfig,
+} from '@least-count/engine';
+import type { Ack, RoomView, SeatView } from '@least-count/protocol';
+import { RULE_FIELDS } from '../../game/rules';
+import type { Prefs } from '../../game/storage';
+import { inviteLink } from '../../net/session';
+import type { Online } from '../../net/useOnline';
+import {
+  AlertIcon,
+  BotIcon,
+  Button,
+  CheckIcon,
+  CloseIcon,
+  CrownIcon,
+  Panel,
+  Pill,
+  Segmented,
+} from '../../ui';
+
+const LEVEL_LABELS: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+const LEVEL_OPTIONS = BOT_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] }));
+
+export interface LobbyProps {
+  room: RoomView;
+  online: Online;
+  prefs: Prefs;
+  onPrefsChange: (prefs: Prefs) => void;
+}
+
+/** The room before a game: who's here, the host's settings, and Start. */
+export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [botLevel, setBotLevel] = useState<BotLevel>('medium');
+  const isHost = room.you === room.hostId;
+  const host = room.seats.find((s) => s.id === room.hostId);
+  const full = room.seats.length >= MAX_PLAYERS;
+
+  /** Runs a request and shows its error, if any. */
+  const run = async (request: Promise<Ack>) => {
+    const result = await request;
+    setError(result.ok ? null : result.error);
+  };
+
+  async function share() {
+    const link = inviteLink(room.code);
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Least Count',
+          text: `Join my Least Count table: ${room.code}`,
+          url: link,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // The user closed the share sheet, or the clipboard is blocked: the code is on screen.
+    }
+  }
+
+  const setRule = <K extends keyof RuleConfig>(key: K, value: RuleConfig[K]) =>
+    void run(online.update({ config: { [key]: value } }));
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 py-6 sm:py-10">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-text-muted">Room code</p>
+          <p
+            className="numeric font-display text-4xl font-extrabold tracking-[0.3em] sm:text-5xl"
+            aria-label={`Room code ${room.code.split('').join(' ')}`}
+          >
+            {room.code}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => void share()} icon={copied ? <CheckIcon /> : undefined}>
+            {copied ? 'Link copied' : 'Invite'}
+          </Button>
+          <Button variant="ghost" onClick={() => void online.leave()}>
+            Leave
+          </Button>
+        </div>
+      </header>
+
+      {online.connection !== 'online' && (
+        <Pill tone="danger" icon={<AlertIcon />} className="self-start">
+          Reconnecting…
+        </Pill>
+      )}
+
+      <Panel className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl">Players</h2>
+          <span className="numeric text-sm text-text-muted">
+            {room.seats.length} / {MAX_PLAYERS}
+          </span>
+        </div>
+        <ul className="flex flex-col gap-2">
+          {room.seats.map((seat) => (
+            <SeatRow
+              key={seat.id}
+              seat={seat}
+              room={room}
+              isHost={isHost}
+              onLevel={(level) => void run(online.setBotLevel(seat.id, level))}
+              onKick={() => void run(online.kick(seat.id))}
+              onMakeHost={() => void run(online.transferHost(seat.id))}
+            />
+          ))}
+        </ul>
+        {isHost && (
+          <div className="flex flex-wrap items-end gap-2">
+            <Segmented
+              label="New bot's level"
+              className="min-w-56 flex-1"
+              value={botLevel}
+              options={LEVEL_OPTIONS}
+              onChange={setBotLevel}
+              disabled={full}
+            />
+            <Button disabled={full} onClick={() => void run(online.addBot(botLevel))}>
+              Add a bot
+            </Button>
+          </div>
+        )}
+        {isHost && (
+          <Segmented
+            label="Room"
+            value={room.locked}
+            options={[
+              { value: false, label: 'Open to join' },
+              { value: true, label: 'Locked' },
+            ]}
+            onChange={(locked) => void run(online.update({ locked }))}
+          />
+        )}
+      </Panel>
+
+      <Panel className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl">House rules</h2>
+          {!isHost && (
+            <span className="text-sm text-text-muted">Set by {host?.name ?? 'the host'}</span>
+          )}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {RULE_FIELDS.map((field) => (
+            <div key={field.key} className="flex flex-col gap-1">
+              <Segmented
+                label={field.label}
+                value={room.config[field.key]}
+                options={field.options}
+                disabled={!isHost}
+                onChange={(v) => setRule(field.key, v)}
+              />
+              {field.hint && <p className="text-xs text-text-muted">{field.hint}</p>}
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel className="flex flex-col gap-2">
+        <h2 className="text-xl">Your display</h2>
+        <Segmented
+          label="Four-color deck (green clubs, blue diamonds)"
+          value={prefs.fourColor}
+          options={[
+            { value: false, label: 'Off' },
+            { value: true, label: 'On' },
+          ]}
+          onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
+        />
+      </Panel>
+
+      {error && (
+        <Pill tone="danger" icon={<AlertIcon />} className="self-start whitespace-normal">
+          <span role="alert">{error}</span>
+        </Pill>
+      )}
+
+      {isHost ? (
+        <Button
+          variant="primary"
+          size="lg"
+          className="sticky bottom-4 shadow-2xl"
+          disabled={room.seats.length < MIN_PLAYERS}
+          onClick={() => void run(online.start())}
+        >
+          {room.seats.length < MIN_PLAYERS ? 'Add a bot or invite a friend' : 'Deal'}
+        </Button>
+      ) : (
+        <p className="sticky bottom-4 rounded-xl bg-panel p-4 text-center text-text-muted shadow-2xl">
+          Waiting for {host?.name ?? 'the host'} to deal…
+        </p>
+      )}
+    </main>
+  );
+}
+
+function SeatRow({
+  seat,
+  room,
+  isHost,
+  onLevel,
+  onKick,
+  onMakeHost,
+}: {
+  seat: SeatView;
+  room: RoomView;
+  isHost: boolean;
+  onLevel: (level: BotLevel) => void;
+  onKick: () => void;
+  onMakeHost: () => void;
+}) {
+  const you = seat.id === room.you;
+  const seatIsHost = seat.id === room.hostId;
+
+  return (
+    <li className="flex flex-wrap items-center gap-2 rounded-xl bg-panel-raised px-3 py-2">
+      <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
+        {seat.kind === 'bot' ? (
+          <BotIcon className="shrink-0 text-text-muted" title="Bot" />
+        ) : seatIsHost ? (
+          <CrownIcon className="shrink-0 text-primary" title="Host" />
+        ) : (
+          <span className="size-[1em] shrink-0" />
+        )}
+        <span className="truncate">{seat.name}</span>
+        {you && <span className="text-sm font-normal text-text-muted">(you)</span>}
+        {!seat.connected && (
+          <Pill tone="danger" icon={<AlertIcon />} className="text-xs">
+            Offline
+          </Pill>
+        )}
+      </span>
+
+      {seat.kind === 'bot' &&
+        seat.botLevel &&
+        (isHost ? (
+          <Segmented
+            label={`${seat.name}'s level`}
+            hideLabel
+            className="w-full sm:w-64"
+            value={seat.botLevel}
+            options={LEVEL_OPTIONS}
+            onChange={onLevel}
+          />
+        ) : (
+          <span className="text-sm text-text-muted">{LEVEL_LABELS[seat.botLevel]}</span>
+        ))}
+
+      {isHost && seat.kind === 'human' && !you && (
+        <Button variant="ghost" onClick={onMakeHost}>
+          Make host
+        </Button>
+      )}
+      {isHost && !you && (
+        <button
+          type="button"
+          aria-label={`Remove ${seat.name}`}
+          onClick={onKick}
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-text-muted hover:bg-panel hover:text-text"
+        >
+          <CloseIcon />
+        </button>
+      )}
+    </li>
+  );
+}

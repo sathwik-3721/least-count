@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { buildDeck } from '@least-count/engine';
-import { Button, Card, Pill } from '../ui';
+import { Button, Card } from '../ui';
 import { RulesModal } from './RulesModal';
 
 const FAN = (() => {
@@ -10,7 +10,13 @@ const FAN = (() => {
   return [pick('0-S1'), pick('0-H2'), pick('0-JK1'), pick('0-D3'), pick('0-C1')];
 })();
 
-export function Home({ onPlaySolo }: { onPlaySolo: () => void }) {
+export function Home({
+  onPlaySolo,
+  onPlayOnline,
+}: {
+  onPlaySolo: () => void;
+  onPlayOnline: () => void;
+}) {
   const [rulesOpen, setRulesOpen] = useState(false);
 
   return (
@@ -41,12 +47,7 @@ export function Home({ onPlaySolo }: { onPlaySolo: () => void }) {
         <Button variant="primary" size="lg" onClick={onPlaySolo}>
           Play vs bots
         </Button>
-        <Button disabled aria-describedby="friends-soon">
-          Play with friends
-          <Pill className="ml-1" tone="neutral">
-            <span id="friends-soon">Soon</span>
-          </Pill>
-        </Button>
+        <Button onClick={onPlayOnline}>Play with friends</Button>
         <Button variant="ghost" onClick={() => setRulesOpen(true)}>
           How to play
         </Button>

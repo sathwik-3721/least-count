@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel, type RuleConfig } from '@least-count/engine';
-import { BOT_NAMES, type SoloSetup as Setup } from '../game/solo';
+import { BOT_NAMES } from '@least-count/protocol';
+import type { SoloSetup as Setup } from '../game/solo';
 import { RULE_FIELDS } from '../game/rules';
 import type { Prefs } from '../game/storage';
 import { BotIcon, Button, CloseIcon, Panel, Segmented } from '../ui';

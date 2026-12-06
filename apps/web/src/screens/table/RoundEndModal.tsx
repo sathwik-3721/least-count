@@ -1,5 +1,5 @@
 import { cardLabel, isWild, type PlayerView } from '@least-count/engine';
-import { NEXT_ROUND_SECONDS } from '../../game/useSoloGame';
+import { NEXT_ROUND_SECONDS } from '@least-count/protocol';
 import { secondsLeft, useNow } from '../../game/useNow';
 import { playerById } from '../../game/view';
 import { AlertIcon, Button, Card, CheckIcon, Modal, Pill, StarIcon } from '../../ui';
@@ -10,7 +10,8 @@ export interface RoundEndModalProps {
   /** When the round ended, for the countdown. */
   endedAt: number;
   countdownRunning: boolean;
-  onNextRound: () => void;
+  /** Deals now. Leave out when only someone else (the online host) may do it. */
+  onNextRound?: (() => void) | undefined;
   onReenter: () => void;
   onSeeResults: () => void;
 }
@@ -37,6 +38,11 @@ export function RoundEndModal({
     ...view.players.filter((p) => p.status === 'active').map((p) => p.score),
   );
   const seconds = secondsLeft(endedAt, NEXT_ROUND_SECONDS, now);
+  const countdown = (
+    <p className="numeric flex min-h-12 items-center text-sm text-text-muted">
+      Next round in {seconds}s
+    </p>
+  );
 
   return (
     <Modal
@@ -62,17 +68,23 @@ export function RoundEndModal({
           </Button>
         ) : view.canReenter ? (
           <>
-            <Button variant="ghost" onClick={onNextRound}>
-              Stay out
-            </Button>
+            {onNextRound ? (
+              <Button variant="ghost" onClick={onNextRound}>
+                Stay out
+              </Button>
+            ) : (
+              countdown
+            )}
             <Button variant="primary" onClick={onReenter}>
               Re-enter at {reentryScore}
             </Button>
           </>
-        ) : (
+        ) : onNextRound ? (
           <Button variant="primary" onClick={onNextRound}>
             Next round{countdownRunning && <span className="numeric"> · {seconds}</span>}
           </Button>
+        ) : (
+          countdown
         )
       }
     >

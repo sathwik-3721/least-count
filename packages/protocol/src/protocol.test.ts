@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { applyAction, createMatch, type Action, type GameState } from '@least-count/engine';
+import {
+  appendLog,
+  cleanName,
+  describeAction,
+  formatLogEntry,
+  isValidRoomCode,
+  LOG_LIMIT,
+  logFor,
+  normalizeRoomCode,
+  ROOM_CODE_ALPHABET,
+  type LogEntry,
+} from './index';
+
+describe('room codes', () => {
+  it('leaves out characters that are easy to misread', () => {
+    for (const c of '0O1IL') expect(ROOM_CODE_ALPHABET).not.toContain(c);
+  });
+
+  it('normalizes typed codes', () => {
+    expect(normalizeRoomCode(' ab c-d2 ')).toBe('ABCD2');
+    expect(isValidRoomCode('ABCD2')).toBe(true);
+    expect(isValidRoomCode('ABCD')).toBe(false);
+    expect(isValidRoomCode('ABCD0')).toBe(false);
+  });
+
+  it('cleans names', () => {
+    expect(cleanName('  Asha   Rani ')).toBe('Asha Rani');
+    expect(cleanName('x'.repeat(40))).toHaveLength(20);
+  });
+});
+
+function play(state: GameState, action: Action) {
+  const result = applyAction(state, action);
+  if (!result.ok) throw new Error(result.error.message);
+  return result.state;
+}
+
+describe('move log', () => {
+  const start = createMatch({
+    players: [
+      { id: 'a', name: 'Asha' },
+      { id: 'b', name: 'Ravi' },
+    ],
+    seed: 7,
+  });
+  const names = (id: string) => (id === 'a' ? 'Asha' : 'Ravi');
+
+  it('writes sentences each reader sees in their own words', () => {
+    const card = start.players[0]!.hand[0]!;
+    const dropped = play(start, { type: 'DROP', playerId: 'a', cardIds: [card.id] });
+    const [entry] = appendLog(
+      [],
+      describeAction(start, { type: 'DROP', playerId: 'a', cardIds: [card.id] }, dropped),
+    );
+    expect(formatLogEntry(entry!, 'a', names)).toMatch(/^You dropped /);
+    expect(formatLogEntry(entry!, 'b', names)).toMatch(/^Asha dropped /);
+  });
+
+  it('shows a drawn card only to the player who drew it', () => {
+    const card = start.players[0]!.hand[0]!;
+    const dropped = play(start, { type: 'DROP', playerId: 'a', cardIds: [card.id] });
+    const draw: Action = { type: 'DRAW', playerId: 'a', source: 'closed' };
+    const log = appendLog([], describeAction(dropped, draw, play(dropped, draw)));
+
+    const mine = logFor(log, 'a');
+    const theirs = logFor(log, 'b');
+    expect(formatLogEntry(mine[0]!, 'a', names)).toMatch(
+      /^You drew [AJQK2-9]|^You drew 10|^You drew Joker/,
+    );
+    expect(theirs[0]).not.toHaveProperty('privateText');
+    expect(formatLogEntry(theirs[0]!, 'b', names)).toBe('Asha drew from the closed pile');
+  });
+
+  it('keeps only the newest entries', () => {
+    let log: LogEntry[] = [];
+    for (let i = 0; i < LOG_LIMIT + 10; i++) {
+      log = appendLog(log, [{ actorId: null, tone: 'neutral', text: `e${i}` }]);
+    }
+    expect(log).toHaveLength(LOG_LIMIT);
+    expect(log.at(-1)!.text).toBe(`e${LOG_LIMIT + 9}`);
+    expect(log.at(-1)!.id).toBe(LOG_LIMIT + 10);
+  });
+});
