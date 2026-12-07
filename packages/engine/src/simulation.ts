@@ -49,7 +49,11 @@ export function runBotMatch({
 
     if (state.phase === 'ROUND_END') {
       for (const bot of bots) {
-        const decision = chooseBotAction(getPlayerView(state, bot.id), bot.level, botRng);
+        const decision = chooseBotAction(
+          getPlayerView(state, bot.id, { botMemory: true }),
+          bot.level,
+          botRng,
+        );
         if (decision) {
           action = decision.action;
           botRng = decision.rng;
@@ -59,7 +63,11 @@ export function runBotMatch({
       action ??= { type: 'NEXT_ROUND' };
     } else {
       const current = state.currentPlayerId!;
-      const decision = chooseBotAction(getPlayerView(state, current), levels.get(current)!, botRng);
+      const decision = chooseBotAction(
+        getPlayerView(state, current, { botMemory: true }),
+        levels.get(current)!,
+        botRng,
+      );
       if (!decision) throw new Error(`Bot ${current} made no move in ${state.phase}`);
       action = decision.action;
       botRng = decision.rng;

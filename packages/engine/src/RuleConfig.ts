@@ -15,6 +15,12 @@ export interface RuleConfig {
   readonly reentry: boolean;
   /** 0 = no timer. The engine doesn't keep time; the host sends a TIMEOUT action. */
   readonly turnTimerSeconds: 0 | 15 | 30 | 45;
+  /**
+   * Show the cards each player took from the open pile face-up on their seat. Off (the default)
+   * plays like a real table: everyone saw the pickup, but has to remember it. Bots remember
+   * either way (see `getPlayerView`'s `botMemory`).
+   */
+  readonly showPickups: boolean;
 }
 
 export const RULE_OPTIONS = {
@@ -26,6 +32,7 @@ export const RULE_OPTIONS = {
   openJokerScope: ['allSuits', 'sameColor'],
   reentry: [false, true],
   turnTimerSeconds: [0, 15, 30, 45],
+  showPickups: [false, true],
 } as const satisfies { readonly [K in keyof RuleConfig]: readonly RuleConfig[K][] };
 
 export const DEFAULT_RULES: RuleConfig = {
@@ -37,6 +44,7 @@ export const DEFAULT_RULES: RuleConfig = {
   openJokerScope: 'allSuits',
   reentry: false,
   turnTimerSeconds: 30,
+  showPickups: false,
 };
 
 export const MIN_PLAYERS = 2;

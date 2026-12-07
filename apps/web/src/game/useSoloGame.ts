@@ -12,6 +12,7 @@ import {
   type SoloGame,
   type SoloSetup,
 } from './solo';
+import { saveSoloMatch } from './storage';
 
 function newSeed() {
   return Math.floor(Math.random() * 2 ** 31);
@@ -20,9 +21,18 @@ function newSeed() {
 /**
  * Runs a solo match in the browser: the human acts through `act`, bots act on their own after a
  * short "thinking" delay, and timers fire TIMEOUT and NEXT_ROUND.
+ *
+ * Every change is saved to sessionStorage, so a refresh resumes the match (`restored`). A restored
+ * match restarts the current turn's clock, so the timer doesn't fire the moment the page loads.
  */
-export function useSoloGame(setup: SoloSetup) {
-  const [game, setGame] = useState(() => startSoloGame(setup, newSeed(), Date.now()));
+export function useSoloGame(setup: SoloSetup, restored?: SoloGame | null) {
+  const [game, setGame] = useState(() =>
+    restored
+      ? { ...restored, turnStartedAt: Date.now() }
+      : startSoloGame(setup, newSeed(), Date.now()),
+  );
+
+  useEffect(() => saveSoloMatch(game), [game]);
   const [error, setError] = useState<EngineError | null>(null);
   /** Goes up on Play again, so the table can reset its own state. */
   const [matchNumber, setMatchNumber] = useState(1);

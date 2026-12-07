@@ -6,6 +6,7 @@ import type { SoloSetup as Setup } from '../game/solo';
 import { RULE_FIELDS } from '../game/rules';
 import type { Prefs } from '../game/storage';
 import { BotIcon, Button, CloseIcon, Panel, Segmented } from '../ui';
+import { DisplayPrefs } from './DisplayPrefs';
 
 const LEVEL_LABELS: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
 const LEVEL_OPTIONS = BOT_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] }));
@@ -28,7 +29,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
     setConfig((c) => ({ ...c, [key]: value }));
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
+    <main className="lounge mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-3xl sm:text-4xl">Play vs bots</h1>
         <Button variant="ghost" onClick={onBack}>
@@ -43,7 +44,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
           onStart({ name: name.trim(), bots, config });
         }}
       >
-        <Panel className="flex flex-col gap-2">
+        <Panel glass className="flex flex-col gap-2">
           <label htmlFor="player-name" className="text-sm text-text-muted">
             Your name
           </label>
@@ -58,7 +59,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
           />
         </Panel>
 
-        <Panel className="flex flex-col gap-3">
+        <Panel glass className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xl">Opponents</h2>
             <span className="numeric text-sm text-text-muted">{bots.length + 1} players</span>
@@ -109,7 +110,7 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
           </Button>
         </Panel>
 
-        <Panel className="flex flex-col gap-4">
+        <Panel glass className="flex flex-col gap-4">
           <h2 className="text-xl">House rules</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {RULE_FIELDS.map((field) => (
@@ -126,21 +127,10 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
           </div>
         </Panel>
 
-        <Panel className="flex flex-col gap-2">
-          <h2 className="text-xl">Your display</h2>
-          <Segmented
-            label="Four-color deck (green clubs, blue diamonds)"
-            value={prefs.fourColor}
-            options={[
-              { value: false, label: 'Off' },
-              { value: true, label: 'On' },
-            ]}
-            onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
-          />
-        </Panel>
+        <DisplayPrefs prefs={prefs} onPrefsChange={onPrefsChange} />
 
         {/* A solid bar, so the form scrolls under it instead of showing through. */}
-        <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-linear-to-t from-bg from-60% to-transparent px-4 pt-6 pb-safe">
+        <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-linear-to-t from-lounge from-60% to-transparent px-4 pt-6 pb-safe">
           <Button type="submit" variant="primary" size="lg" className="w-full shadow-2xl">
             Deal
           </Button>

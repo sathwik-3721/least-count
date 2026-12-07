@@ -34,7 +34,6 @@ export function isMatchingSelection(view: PlayerView, cards: readonly Card[]): b
     view.phase === 'AWAITING_ACTION' &&
     first !== undefined &&
     top !== undefined &&
-    top.playerId !== null &&
     rankKey(top.cards[0]!) === rankKey(first)
   );
 }

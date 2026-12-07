@@ -24,7 +24,12 @@ export function createApp({ corsOrigins, staticDir, ...roomOptions }: AppOptions
   // Socket.io answers /socket.io/* itself before this handler runs.
   const http = createServer((req, res) => {
     if (req.url === '/health') {
-      res.writeHead(200, { 'content-type': 'application/json' });
+      // Readable cross-origin too, so a separately hosted web app can wake the server with it.
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+        'access-control-allow-origin': '*',
+      });
       res.end(JSON.stringify({ ok: true, engine: ENGINE_VERSION, rooms: rooms.size }));
       return;
     }

@@ -116,7 +116,7 @@ export function nextBotStep(game: SoloGame): BotStep | null {
         : [];
   for (const playerId of candidates) {
     const decision = chooseBotAction(
-      getPlayerView(state, playerId),
+      getPlayerView(state, playerId, { botMemory: true }),
       game.bots[playerId]!,
       game.botRng,
     );

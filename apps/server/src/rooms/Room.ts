@@ -519,7 +519,11 @@ export class Room {
         : this.seats.filter((s) => s.id === game.currentPlayerId && isBotDriven(s));
     for (const seat of candidates) {
       const level = seat.botLevel ?? STAND_IN_LEVEL;
-      const decision = chooseBotAction(getPlayerView(game, seat.id), level, this.botRng);
+      const decision = chooseBotAction(
+        getPlayerView(game, seat.id, { botMemory: true }),
+        level,
+        this.botRng,
+      );
       if (decision) return { action: decision.action, rng: decision.rng };
     }
     return null;

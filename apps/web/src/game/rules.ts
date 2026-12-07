@@ -44,6 +44,12 @@ export const RULE_FIELDS: readonly RuleField[] = [
     'Once per match, at the highest active score',
   ),
   field('turnTimerSeconds', 'Turn timer', (v) => (v === 0 ? 'Off' : `${v}s`)),
+  field(
+    'showPickups',
+    'Picked-up cards',
+    (v) => (v ? 'Shown' : 'Hidden'),
+    'Show cards taken from the open pile on that seat, or make players remember them',
+  ),
 ] as RuleField[];
 
 export function ruleValueLabel<K extends RuleKey>(key: K, value: RuleConfig[K]): string {

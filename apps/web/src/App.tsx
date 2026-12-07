@@ -1,8 +1,16 @@
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { MotionConfig } from 'motion/react';
-import type { SoloSetup as Setup } from './game/solo';
-import { loadPrefs, loadSetup, savePrefs, saveSetup, type Prefs } from './game/storage';
-import { inviteCodeFromHash, savedRoomCode } from './net/session';
+import type { SoloGame, SoloSetup as Setup } from './game/solo';
+import {
+  clearSoloMatch,
+  loadPrefs,
+  loadSetup,
+  loadSoloMatch,
+  savePrefs,
+  saveSetup,
+  type Prefs,
+} from './game/storage';
+import { clearInviteFromUrl, inviteCodeFromLocation, savedRoomCode } from './net/session';
 import { Home } from './screens/Home';
 import { Online } from './screens/online/Online';
 import { SoloSetup } from './screens/SoloSetup';
@@ -23,14 +31,29 @@ function useHash() {
 type Screen =
   | { name: 'home' }
   | { name: 'setup' }
-  | { name: 'play'; setup: Setup; key: number }
+  | { name: 'play'; setup: Setup; key: number; restored?: SoloGame | null }
   | { name: 'online'; inviteCode: string };
 
-/** Start online if this is an invite link, or if this tab was seated in a room before a refresh. */
+/**
+ * Where a page load starts:
+ * 1. an invite link (`?room=CODE`, or the older `#/join/CODE`) opens the Join form;
+ * 2. a solo match this tab was playing before a refresh carries on;
+ * 3. a room this tab was seated in before a refresh is resumed;
+ * 4. otherwise, home.
+ */
 function initialScreen(): Screen {
-  const inviteCode = inviteCodeFromHash(window.location.hash);
-  if (inviteCode || savedRoomCode()) return { name: 'online', inviteCode: inviteCode ?? '' };
+  const inviteCode = inviteCodeFromLocation(window.location);
+  if (inviteCode) return { name: 'online', inviteCode };
+  const solo = loadSoloMatch();
+  if (solo) return { name: 'play', setup: solo.setup, key: Date.now(), restored: solo };
+  if (savedRoomCode()) return { name: 'online', inviteCode: '' };
   return { name: 'home' };
+}
+
+/** A new solo match from this setup (dropping any saved one). */
+function newMatch(setup: Setup): Screen {
+  clearSoloMatch();
+  return { name: 'play', setup, key: Date.now() };
 }
 
 /**
@@ -40,6 +63,9 @@ function initialScreen(): Screen {
 export function App() {
   const hash = useHash();
   const [screen, setScreen] = useState<Screen>(initialScreen);
+  // Once read, the invite leaves the address bar, so a refresh after leaving the room goes home.
+  // (An effect, not the state initializer, which StrictMode runs twice.)
+  useEffect(clearInviteFromUrl, []);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [lastSetup, setLastSetup] = useState<Setup>(loadSetup);
 
@@ -65,7 +91,7 @@ export function App() {
         onStart={(setup) => {
           setLastSetup(setup);
           saveSetup(setup);
-          setScreen({ name: 'play', setup, key: Date.now() });
+          setScreen(newMatch(setup));
         }}
       />
     );
@@ -81,11 +107,8 @@ export function App() {
           setLastSetup(next);
           saveSetup(next);
         }}
-        onExit={() => {
-          // Drop the invite link from the address bar so a refresh goes home.
-          history.replaceState(null, '', window.location.pathname);
-          setScreen({ name: 'home' });
-        }}
+        onExit={() => setScreen({ name: 'home' })}
+        onPlayBots={() => setScreen({ name: 'setup' })}
       />
     );
   } else if (screen.name === 'play') {
@@ -93,9 +116,16 @@ export function App() {
       <Table
         key={screen.key}
         setup={screen.setup}
+        restored={screen.restored ?? null}
         prefs={prefs}
-        onLeave={() => setScreen({ name: 'home' })}
-        onChangeSetup={() => setScreen({ name: 'setup' })}
+        onLeave={() => {
+          clearSoloMatch();
+          setScreen({ name: 'home' });
+        }}
+        onChangeSetup={() => {
+          clearSoloMatch();
+          setScreen({ name: 'setup' });
+        }}
       />
     );
   } else {
@@ -104,7 +134,7 @@ export function App() {
         onPlaySolo={() => setScreen({ name: 'setup' })}
         onPlayOnline={() => setScreen({ name: 'online', inviteCode: '' })}
         lastSetup={lastSetup}
-        onQuickDeal={() => setScreen({ name: 'play', setup: lastSetup, key: Date.now() })}
+        onQuickDeal={() => setScreen(newMatch(lastSetup))}
       />
     );
   }

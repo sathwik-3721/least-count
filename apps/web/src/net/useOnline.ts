@@ -10,17 +10,14 @@ import type {
   RoomView,
   ServerToClientEvents,
 } from '@least-count/protocol';
+import { SERVER_URL } from './health';
 import { saveRoomCode, savedRoomCode, tabToken } from './session';
 
 type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-/**
- * The server's address. In development Vite proxies /socket.io to the local server, so the
- * default (this page's origin) works on phones on the same network too.
- */
-const SERVER_URL: string | undefined = import.meta.env.VITE_SERVER_URL || undefined;
-
 const ACK_TIMEOUT_MS = 8_000;
+/** After an unanswered resume, try again this soon (while still connected). */
+const RESUME_RETRY_MS = 1_500;
 
 export type Connection = 'connecting' | 'online' | 'offline';
 
@@ -53,10 +50,20 @@ export function useOnline() {
     const socket: GameSocket = io(SERVER_URL, { transports: ['websocket', 'polling'] });
     socketRef.current = socket;
 
-    socket.on('connect', () => {
-      setState((s) => ({ ...s, connection: 'online' }));
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /**
+     * Asks for this tab's saved seat back. `resuming` stays true until the server actually
+     * answers, so a slow or dropped answer retries instead of showing the join form to someone
+     * who still has a seat (a later `connect` also retries).
+     */
+    const resume = () => {
+      clearTimeout(retryTimer);
       const code = savedRoomCode();
-      if (!code) return;
+      if (!code) {
+        setState((s) => ({ ...s, resuming: false }));
+        return;
+      }
       setState((s) => ({ ...s, resuming: true }));
       socket
         .timeout(ACK_TIMEOUT_MS)
@@ -66,9 +73,16 @@ export function useOnline() {
             saveRoomCode(null);
             setState((s) => ({ ...s, room: null }));
           }
+          setState((s) => ({ ...s, resuming: false }));
         })
-        .catch(() => {})
-        .finally(() => setState((s) => ({ ...s, resuming: false })));
+        .catch(() => {
+          if (socket.connected) retryTimer = setTimeout(resume, RESUME_RETRY_MS);
+        });
+    };
+
+    socket.on('connect', () => {
+      setState((s) => ({ ...s, connection: 'online' }));
+      resume();
     });
     socket.on('disconnect', () => setState((s) => ({ ...s, connection: 'offline' })));
     socket.io.on('reconnect_attempt', () => setState((s) => ({ ...s, connection: 'connecting' })));
@@ -84,6 +98,7 @@ export function useOnline() {
     });
 
     return () => {
+      clearTimeout(retryTimer);
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;

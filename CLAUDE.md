@@ -73,6 +73,10 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Scrollbars are themed globally in `index.css` (thin, `panel-border`, brighter on hover). `scroll-fade` fades a list's last line to hint there's more.
   - Reduced motion: the CSS rule stops keyframe loops but keeps short transitions. `Confetti` and `ShowReveal` skip themselves, and `AnimatedNumber` jumps straight to its value.
   - More components in `ui/`: `HoldButton` (press-and-hold; keyboard hold works, and assistive tech gets a two-step confirm), `AnimatedNumber`, `TimerRing`, `Spinner`, `ThinkingDots`, `Confetti`.
+- **Lounge theme** (issue #37): menus and the lobby (Home, SoloSetup, OnlineEntry, Lobby, the Rejoining screen) use the `lounge` utility, a CSS-only dim club room with the vignette, painted on a fixed `::before`. Cards on it are `<Panel glass>` (the `glass` utility: translucent, `backdrop-filter: blur(10px)`, thin gold border, solid fallback). Sticky bottom bars there fade from `lounge`, not `bg`.
+  - Tokens: `lounge`, `glass` (the darkest the glass gets; contrast is checked against it), `gold`, and `vip` / `vip-edge` / `vip-ring`. `font-serif` (Fraunces) is the uppercase `LEAST COUNT` title; `font-mono` (system stack) is for small labels.
+  - The table stays `felt`. The **VIP Lounge** table preference (`Prefs.tableTheme: 'felt' | 'vip'`, in `lc.prefs.v1`) adds `felt-vip` to `TableView`'s root, which only redefines the `--color-felt*` variables, so cards and controls are unchanged. `screens/DisplayPrefs.tsx` holds both display toggles for SoloSetup and Lobby.
+  - `ui/StatusDot.tsx`: a status light that always carries a label.
 - **Preview page:** `preview/Preview.tsx`, lazy-loaded at `#/preview`. It shows every token, card and component state, plus a live contrast table.
 - **Component tests** render to static HTML with `react-dom/server` in a Node environment; there's no jsdom.
 - **Line endings:** `.gitattributes` forces LF. With `core.autocrlf=true`, Windows checks files out as CRLF, which fails `npm run format:check`.
@@ -97,7 +101,8 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Show reveal:** `ShowReveal.tsx` plays for about 1.5 s before `RoundEndModal`. `TableView` tracks the last revealed round, so a refresh during round-end goes straight to the modal.
 - **Animation:** cards use their engine id as a Framer Motion `layoutId`, so a card glides from your hand to the open pile, and from the pile into a hand. `MotionConfig reducedMotion="user"` in `App.tsx` honours the OS setting.
 - **Layout:** below `md`, opponents sit in a grid above a rounded felt (one row for up to 4, then two). From `md`, they sit on the top arc of an oval felt (`seatPosition` in `TableView.tsx`; seats near the top rise until their bottom edge is just inside the rim, so they clear the piles), with a scoreboard drawer on the right. In the drawer, Scores and House rules always show and Moves scrolls in the space left (`Scoreboard` `layout="drawer"`; the phone modal uses `"sheet"`).
-- **Saved between visits:** the last setup and the four-color preference, in `localStorage`. `game/storage.ts` validates everything it reads.
+- **Saved between visits:** the last setup and the display preferences (four-color, table theme), in `localStorage`. `game/storage.ts` validates everything it reads (`parseSetup`, `parsePrefs`).
+- **Refresh resumes a solo match:** `useSoloGame` saves the whole `SoloGame` to **sessionStorage** (`lc.soloMatch.v1`, per tab) after every change. `App.tsx`'s `initialScreen()` restores it (`parseSoloMatch`), restarting the current turn's clock. Leaving the table, Change setup and every new deal (`newMatch()`) clear it.
 - **Tests:**
   - `game/solo.test.ts` plays whole matches with the human seat on autopilot.
   - `screens/table/render.test.tsx` plays a match and renders every table component at sampled steps, so a render crash in any phase fails the build.
@@ -131,7 +136,13 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **One table for both modes:** `screens/table/TableView.tsx` only shows a `PlayerView` and reports `ClientAction`s.
   - `Table.tsx` (solo) and `OnlineGame.tsx` (online) drive it.
   - Differences come in as props: `nextRound` only for whoever may deal, `seatNotes` for offline players, and the `matchEnd` buttons.
-- **Invite links** are `#/join/CODE`. On start, `App.tsx` opens the online screens for an invite link, or when this tab has a saved room.
+- **Invite links** are `?room=CODE` (`inviteLink()`). Older `#/join/CODE` links still work. `inviteCodeFromLocation()` in `net/session.ts` reads both and validates them with `isValidRoomCode`.
+  - On start, `App.tsx` checks in this order: an invite opens Join with the code filled in, then a saved solo match, then a saved room (resume), then home. An effect strips the invite from the URL (not the state initializer, which StrictMode runs twice).
+  - The lobby has a one-click **Copy invite link** button, plus **Share** where `navigator.share` exists.
+- **Cold start:** Home calls `wakeServer()` (`net/health.ts`) on mount. It sends one silent `GET /health` per page load, retrying for about a minute if that fails, and `useServerStatus()` drives a labelled status dot.
+  - Vite proxies `/health` in dev. The server answers it with `no-store` and CORS `*`. The ping checks the JSON `ok`, because a dev SPA fallback answers 200.
+  - While the socket isn't connected, `OnlineEntry` shows `ServerWaking` ("Waking up game server (~30s)…") with **Play vs bots while waiting** (`onPlayBots`, which opens setup).
+  - `useOnline` keeps `resuming` true until the server actually answers `room:resume`, retrying a timed-out ask while connected. The Rejoining screen shows the waking message while disconnected.
 - **Dev wiring:** Vite proxies `/socket.io` to the server on :3001, so the browser always talks to its own origin. In production the server serves the web app itself, so it's the same origin there too. (`VITE_SERVER_URL` at build time and `CORS_ORIGINS` on the server still work, if the web app is ever hosted separately.)
 
 ### Deploy
@@ -153,17 +164,20 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **State** (`types.ts`) is plain serializable data. `GameState` holds everything, including the RNG state (`rngState`), so a seed plus the action list replays a match exactly.
   - Pile order: in `closedPile` and `openPile`, the **last** element is the top.
   - `openPile` is a list of `DropGroup`s, one per drop, each holding all the cards one player dropped that turn. The dealer's start card is the group with `playerId: null`.
-  - These groups drive two rules. A **matching drop** compares against the top group (never the start card). The **pickable cards** are the group just below the current player's own drop.
+  - These groups drive two rules. A **matching drop** compares against the top group, which on a round's first turn is the dealer's start card (since issue #37: dropping a 4 on a starting 4 skips the draw). The **pickable cards** are the group just below the current player's own drop.
+  - The matching check lives in `drop()` / `isMatchingDrop()` and is mirrored in `BotPlayer.chooseDrop` and `web/src/game/view.ts` (`isMatchingSelection`); change all of them together.
 - **Phases:** `AWAITING_ACTION` (Show or Drop) → `AWAITING_DRAW` (only after a non-matching drop) → next player. Show → `ROUND_END` → `NEXT_ROUND` deals again → eventually `MATCH_END`. There's no `LOBBY` phase; rooms are the server's job (Phase 5).
 - **Reshuffle** happens eagerly in `endTurn()`: as soon as the closed pile is empty, every open group except the top one is shuffled into a new closed pile.
 - **Scoring** (`AutoScoreEngine.ts`) is pure functions: `cardValue`, `handTotal`, `isWild`, `isWithinShowLimit`, and `scoreShow`. The engine applies the points, elimination and re-entry.
-- **Never send `GameState` to a client.** `getPlayerView(state, playerId)` in `PlayerView.ts` is the only thing the server may send. It leaves out other players' cards, the closed pile's order and `rngState`. It does include each player's `knownCards`: cards they took from the open pile and still hold, which everyone saw.
+- **Never send `GameState` to a client.** `getPlayerView(state, playerId)` in `PlayerView.ts` is the only thing the server may send. It leaves out other players' cards, the closed pile's order and `rngState`.
+  - Each player's `knownCards` are the cards they took from the open pile and still hold. Other players' known cards are included only when the host rule `showPickups` is on (default off). Your own are always included.
+  - Bots call `getPlayerView(state, id, { botMemory: true })`, which always includes known cards (perfect memory). Never pass `botMemory` for a view sent to a person.
 - **Bots** (`BotPlayer.ts`): `chooseBotAction(view, level, rng)` takes a `PlayerView`, never a `GameState`, so bots can't cheat. It returns `null` when the bot has nothing to do. Bots never send `TIMEOUT` or `NEXT_ROUND`; whoever runs the game (server or solo UI) does that, and adds the "thinking" delay.
   - The level behaviour and tuning constants are documented at the top of the file.
   - Every level has a **stall breaker** (`STALL_TURNS`): after 30 turns per player in one round, the bot calls Show whenever allowed and always draws from the closed pile. Without it, two careful bots can trade the same low cards forever.
   - If you change bot logic, rerun `npm run sim` and check the win-rate table still ranks Hard > Medium > Easy.
 - **Simulation:** `runBotMatch()` (`simulation.ts`) plays a whole bot-only match the same way the server will, and is deterministic for a seed. Bots get their own RNG stream (seed ^ constant), so their decisions never change how cards are dealt.
-- **Host settings:** `RuleConfig.ts` lists them (Show limit: ≤ 3, ≤ 5 (default), ≤ 7, ≤ 10 or any), with `RULE_OPTIONS` (the allowed values, for UI selectors), `DEFAULT_RULES` and `resolveRuleConfig()` (validates untrusted input).
+- **Host settings:** `RuleConfig.ts` lists them (for example Show limit: ≤ 3, ≤ 5 (default), ≤ 7, ≤ 10 or any; Picked-up cards: hidden (default) or shown). A new field there shows up in the setup and lobby screens once it's added to `RULE_FIELDS` in `web/src/game/rules.ts`. The file also exports `RULE_OPTIONS` (the allowed values, for UI selectors), `DEFAULT_RULES` and `resolveRuleConfig()` (validates untrusted input).
 - **Tests:** they sit next to the code.
   - `testing.ts` (not exported from the package) builds exact mid-round states from card labels, e.g. `scenario({ hands: { a: ['4S', 'KH'], b: ['JK'] }, known: { b: ['JK'] } })`. It also holds `findViolation()` (the invariant checker), `randomConfig()` and `randomTable()`.
   - `invariants.test.ts` plays random legal moves; `simulation.test.ts` plays 150 bot-only tables. Both check after every action that no card is lost or duplicated, and that a seed replays identically.
@@ -178,4 +192,13 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Phase 7 (deploy): done**, merged to `main`. It first shipped as two hosts (Cloudflare Pages + Render with a deploy script).
 - **Fix: one Render service** (`fix/render-deployment`), merged to `main`. The server also serves `apps/web/dist`, Render auto-deploys `main`, and the Cloudflare pieces are gone (`scripts/deploy.sh`, `.env.deploy.example`, `_headers`). 199 tests pass, including the new static-serving tests.
 - **Fix: mobile polish** on `fix/mobile-polish` (PR to `main`), not yet committed: the Home fan fits a 360 px phone, safe-area padding, solid disabled buttons and sticky bars, tighter table piles, seats and buttons on phones, and a ≤ 3 Show limit.
+- **Issue #37** on `feat/lounge-invites-coldstart` (PR to `main`), not yet committed:
+  - A first-turn matching drop against the start card (engine, bots and UI).
+  - A refresh resumes a solo match, and online resume is more robust.
+  - The lounge theme, plus a VIP Lounge table option.
+  - `?room=` invites and a Copy invite link button.
+  - Cold-start UX: the /health ping, a status dot, and the waking text with Play vs bots.
+  - A "Picked-up cards" host rule (`showPickups`, default Hidden).
+  - Checks: 220 tests, typecheck, lint, format, build and the networked smoke all pass. The sim still ranks Hard > Medium > Easy.
+  - Suited runs (in the issue's title) were left out on purpose and need their own issue.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

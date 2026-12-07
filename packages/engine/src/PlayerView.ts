@@ -16,7 +16,10 @@ export interface PublicPlayer {
   readonly id: PlayerId;
   readonly name: string;
   readonly cardCount: number;
-  /** Cards everyone saw this player take from the open pile and that they still hold. */
+  /**
+   * Cards everyone saw this player take from the open pile and that they still hold. For other
+   * players this is empty unless the `showPickups` rule is on (or the view is a bot's).
+   */
   readonly knownCards: readonly Card[];
   readonly score: number;
   readonly status: PlayerStatus;
@@ -53,9 +56,24 @@ export interface PlayerView {
   readonly winnerId: PlayerId | null;
 }
 
-export function getPlayerView(state: GameState, playerId: PlayerId): PlayerView {
+export interface PlayerViewOptions {
+  /**
+   * For bots: always include other players' picked-up cards, whatever `showPickups` says. A bot
+   * saw those pickups like everyone else, and it never forgets them. Never set this for a view
+   * sent to a person, or the hidden setting would leak through the network data.
+   */
+  readonly botMemory?: boolean;
+}
+
+export function getPlayerView(
+  state: GameState,
+  playerId: PlayerId,
+  { botMemory = false }: PlayerViewOptions = {},
+): PlayerView {
   const me = getPlayer(state, playerId);
   const isMyTurn = state.currentPlayerId === playerId;
+  // Old saved configs have no showPickups field: treat that as off, the default.
+  const pickupsVisible = state.config.showPickups === true || botMemory;
   return {
     you: playerId,
     config: state.config,
@@ -68,7 +86,7 @@ export function getPlayerView(state: GameState, playerId: PlayerId): PlayerView 
       id: p.id,
       name: p.name,
       cardCount: p.hand.length,
-      knownCards: p.knownCards,
+      knownCards: p.id === playerId || pickupsVisible ? p.knownCards : [],
       score: p.score,
       status: p.status,
       reentriesUsed: p.reentriesUsed,

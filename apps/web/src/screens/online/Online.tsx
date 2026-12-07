@@ -4,6 +4,7 @@ import { useOnline } from '../../net/useOnline';
 import { Lobby } from './Lobby';
 import { OnlineEntry } from './OnlineEntry';
 import { OnlineGame } from './OnlineGame';
+import { ServerWaking } from './ServerWaking';
 
 export interface OnlineProps {
   prefs: Prefs;
@@ -13,6 +14,8 @@ export interface OnlineProps {
   savedName: string;
   onNameUsed: (name: string) => void;
   onExit: () => void;
+  /** Go play a solo game while the server is still waking up. */
+  onPlayBots: () => void;
 }
 
 /** Everything online: the join/create form, the lobby, and the table. One connection for all. */
@@ -23,6 +26,7 @@ export function Online({
   savedName,
   onNameUsed,
   onExit,
+  onPlayBots,
 }: OnlineProps) {
   const online = useOnline();
   const { room } = online;
@@ -30,8 +34,15 @@ export function Online({
   if (!room) {
     if (online.resuming) {
       return (
-        <main className="felt grid min-h-dvh place-items-center p-6" role="status">
-          <p className="text-lg">Rejoining your table…</p>
+        <main className="lounge flex min-h-dvh flex-col items-center justify-center gap-6 p-6">
+          <p role="status" className="text-lg">
+            Rejoining your table…
+          </p>
+          {online.connection !== 'online' && (
+            <div className="w-full max-w-sm">
+              <ServerWaking />
+            </div>
+          )}
         </main>
       );
     }
@@ -50,6 +61,7 @@ export function Online({
           return online.join(code, name);
         }}
         onBack={onExit}
+        onPlayBots={onPlayBots}
       />
     );
   }

@@ -130,13 +130,14 @@ describe('table rendering', () => {
     const html = renderToStaticMarkup(
       <SoloSetup
         initial={{ name: '', bots: ['easy', 'hard'], config: DEFAULT_RULES }}
-        prefs={{ fourColor: false }}
+        prefs={{ fourColor: false, tableTheme: 'vip' }}
         onPrefsChange={noop}
         onStart={noop}
         onBack={noop}
       />,
     );
     expect(html).toContain('Ravi');
+    expect(html).toContain('VIP Lounge');
     expect(html).toContain('Lakshmi');
     expect(html).toContain('Bad Show penalty');
   });

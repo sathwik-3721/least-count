@@ -242,10 +242,10 @@ function drop(state: GameState, playerId: PlayerId, cardIds: readonly string[]):
     return fail('MIXED_RANKS', 'Dropped cards must all be the same rank');
   }
 
-  // Matching drop: same rank as the previous player's drop. The dealer's start card (playerId null)
-  // never counts, so there is no free drop on the first turn of a round.
+  // Matching drop: same rank as the top of the open pile — the previous player's drop, or the
+  // dealer's start card on the first turn of a round. Either way, no draw.
   const top = state.round.openPile[state.round.openPile.length - 1]!;
-  const isMatch = top.playerId !== null && rankKey(top.cards[0]!) === key;
+  const isMatch = rankKey(top.cards[0]!) === key;
 
   const dropSet = new Set(cardIds);
   const afterDrop: GameState = {
@@ -479,7 +479,7 @@ export function getPickableCards(state: GameState): readonly Card[] {
 /** True if dropping cards of this rank now would be a matching (no-draw) drop. */
 export function isMatchingDrop(state: GameState, card: Card): boolean {
   const top = state.round.openPile[state.round.openPile.length - 1];
-  return top !== undefined && top.playerId !== null && rankKey(top.cards[0]!) === rankKey(card);
+  return top !== undefined && rankKey(top.cards[0]!) === rankKey(card);
 }
 
 // ---------------------------------------------------------------------------

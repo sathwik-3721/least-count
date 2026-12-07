@@ -5,17 +5,20 @@ import {
   type Ack,
   type RemovedReason,
 } from '@least-count/protocol';
-import { useNow } from '../../game/useNow';
-import { AlertIcon, Button, Panel, Pill, Spinner } from '../../ui';
+import { AlertIcon, Button, Panel, Pill, Spinner, StatusDot } from '../../ui';
+import { ServerWaking } from './ServerWaking';
 
 export interface OnlineEntryProps {
   initialName: string;
+  /** From an invite link: fills in the Join form. */
   initialCode: string;
   removed: RemovedReason | null;
   connected: boolean;
   onCreate: (name: string) => Promise<Ack>;
   onJoin: (code: string, name: string) => Promise<Ack>;
   onBack: () => void;
+  /** Leave for a solo game while the server wakes up. */
+  onPlayBots?: (() => void) | undefined;
 }
 
 const REMOVED_TEXT: Record<RemovedReason, string> = {
@@ -33,16 +36,12 @@ export function OnlineEntry({
   onCreate,
   onJoin,
   onBack,
+  onPlayBots,
 }: OnlineEntryProps) {
   const [name, setName] = useState(initialName);
-  const [code, setCode] = useState(initialCode);
+  const [code, setCode] = useState(() => normalizeRoomCode(initialCode).slice(0, ROOM_CODE_LENGTH));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The free server host sleeps when idle, and waking it takes up to a minute. Say so once the
-  // wait gets long, so a slow first connection doesn't look broken.
-  const [openedAt] = useState(() => Date.now());
-  const now = useNow(!connected, 1000);
-  const waking = !connected && now - openedAt > 5000;
 
   async function run(request: () => Promise<Ack>) {
     setBusy(true);
@@ -55,9 +54,15 @@ export function OnlineEntry({
   const codeReady = code.length === ROOM_CODE_LENGTH;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-10">
+    <main className="lounge mx-auto flex min-h-dvh max-w-md flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-10">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-3xl sm:text-4xl">Play with friends</h1>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl sm:text-4xl">Play with friends</h1>
+          <StatusDot
+            tone={connected ? 'ok' : 'pending'}
+            label={connected ? 'Server ready' : 'Waking server'}
+          />
+        </div>
         <Button variant="ghost" onClick={onBack}>
           Back
         </Button>
@@ -68,16 +73,9 @@ export function OnlineEntry({
           {REMOVED_TEXT[removed]}
         </Pill>
       )}
-      {!connected && (
-        <p role="status" className="flex items-center gap-2 text-sm text-text-muted">
-          <Spinner />
-          {waking
-            ? 'The server is waking up. The first visit can take up to a minute.'
-            : 'Connecting to the server…'}
-        </p>
-      )}
+      {!connected && <ServerWaking onPlayBots={onPlayBots} />}
 
-      <Panel className="flex flex-col gap-2">
+      <Panel glass className="flex flex-col gap-2">
         <label htmlFor="online-name" className="text-sm text-text-muted">
           Your name
         </label>
@@ -92,7 +90,7 @@ export function OnlineEntry({
         />
       </Panel>
 
-      <Panel className="flex flex-col gap-3">
+      <Panel glass className="flex flex-col gap-3">
         <h2 className="text-xl">Join a room</h2>
         <form
           className="flex gap-2"

@@ -11,4 +11,5 @@ export { Confetti } from './Confetti';
 export { HoldButton, type HoldButtonProps } from './HoldButton';
 export * from './motion';
 export { Spinner, ThinkingDots } from './Spinner';
+export { StatusDot, type StatusDotProps, type StatusDotTone } from './StatusDot';
 export { TimerRing, type TimerRingProps } from './TimerRing';

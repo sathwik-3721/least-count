@@ -11,6 +11,7 @@ import type { Ack, RoomView, SeatView } from '@least-count/protocol';
 import { RULE_FIELDS } from '../../game/rules';
 import type { Prefs } from '../../game/storage';
 import { inviteLink } from '../../net/session';
+import { DisplayPrefs } from '../DisplayPrefs';
 import type { Online } from '../../net/useOnline';
 import {
   AlertIcon,
@@ -49,24 +50,30 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
     setError(result.ok ? null : result.error);
   };
 
-  async function share() {
-    const link = inviteLink(room.code);
+  /** One click: the `?room=CODE` link goes on the clipboard, ready to paste anywhere. */
+  async function copyLink() {
     try {
-      if (navigator.share) {
-        await navigator.share({
-          title: 'Least Count',
-          text: `Join my Least Count table: ${room.code}`,
-          url: link,
-        });
-        return;
-      }
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(inviteLink(room.code));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // The user closed the share sheet, or the clipboard is blocked: the code is on screen.
+      // The clipboard is blocked (an old browser, plain http): the code is on screen.
     }
   }
+
+  /** Phones: the system share sheet (WhatsApp and friends), as well as the copy button. */
+  async function share() {
+    try {
+      await navigator.share({
+        title: 'Least Count',
+        text: `Join my Least Count table: ${room.code}`,
+        url: inviteLink(room.code),
+      });
+    } catch {
+      // The user closed the share sheet.
+    }
+  }
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const setRule = <K extends keyof RuleConfig>(key: K, value: RuleConfig[K]) =>
     void run(online.update({ config: { [key]: value } }));
@@ -74,10 +81,10 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
   const tooFew = room.seats.length < MIN_PLAYERS;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
+    <main className="lounge mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-text-muted">Room code</p>
+          <p className="font-mono text-xs tracking-widest text-text-muted uppercase">Room code</p>
           <p
             className="numeric font-display text-4xl font-extrabold tracking-[0.3em] max-[379px]:text-3xl sm:text-5xl"
             aria-label={`Room code ${room.code.split('').join(' ')}`}
@@ -85,8 +92,11 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
             {room.code}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={() => void share()} className={copied ? 'border-valid text-valid' : ''}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => void copyLink()}
+            className={copied ? 'border-valid text-valid' : ''}
+          >
             {/* The label morphs (with a little blur) instead of blinking between states. */}
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
@@ -98,10 +108,11 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
                 className="flex items-center gap-2"
               >
                 {copied && <CheckIcon />}
-                {copied ? 'Link copied' : 'Invite'}
+                {copied ? 'Link copied' : 'Copy invite link'}
               </motion.span>
             </AnimatePresence>
           </Button>
+          {canShare && <Button onClick={() => void share()}>Share</Button>}
           <Button variant="ghost" onClick={() => void online.leave()}>
             Leave
           </Button>
@@ -114,10 +125,10 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
         </Pill>
       )}
 
-      <Panel className="flex flex-col gap-3">
+      <Panel glass className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xl">Players</h2>
-          <span className="numeric text-sm text-text-muted">
+          <span className="numeric font-mono text-sm text-text-muted">
             {room.seats.length} / {MAX_PLAYERS}
           </span>
         </div>
@@ -164,7 +175,7 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
         )}
       </Panel>
 
-      <Panel className="flex flex-col gap-4">
+      <Panel glass className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-xl">House rules</h2>
           {!isHost && (
@@ -187,18 +198,7 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
         </div>
       </Panel>
 
-      <Panel className="flex flex-col gap-2">
-        <h2 className="text-xl">Your display</h2>
-        <Segmented
-          label="Four-color deck (green clubs, blue diamonds)"
-          value={prefs.fourColor}
-          options={[
-            { value: false, label: 'Off' },
-            { value: true, label: 'On' },
-          ]}
-          onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
-        />
-      </Panel>
+      <DisplayPrefs prefs={prefs} onPrefsChange={onPrefsChange} />
 
       {error && (
         <Pill tone="danger" icon={<AlertIcon />} className="self-start whitespace-normal">
@@ -207,7 +207,7 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
       )}
 
       {/* A solid bar, so the settings scroll under it instead of showing through. */}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-linear-to-t from-bg from-60% to-transparent px-4 pt-6 pb-safe">
+      <div className="sticky bottom-0 z-10 -mx-4 mt-auto bg-linear-to-t from-lounge from-60% to-transparent px-4 pt-6 pb-safe">
         {isHost ? (
           <Button
             variant="primary"

@@ -7,6 +7,7 @@ import {
   isMatchingDrop,
 } from './LeastCountEngine';
 import { getPlayerView } from './PlayerView';
+import { DEFAULT_RULES } from './RuleConfig';
 import { allCardIds, card, handOf, idsOf, labelsOf, scenario } from './testing';
 import type { Action, EngineErrorCode, GameState } from './types';
 
@@ -224,14 +225,28 @@ describe('matching drop (no draw)', () => {
     expect(after.round.closedPile).toHaveLength(s.round.closedPile.length);
   });
 
-  it('does not apply against the dealer’s start card on the first turn', () => {
+  it('applies against the dealer’s start card on the first turn', () => {
     const s = scenario({
       hands: { a: ['4S', 'KC'], b: ['2C'] },
       openPile: [[null, ['4H']]],
       turnNumber: 1,
     });
-    expect(isMatchingDrop(s, card('4C'))).toBe(false);
+    expect(isMatchingDrop(s, card('4C'))).toBe(true);
     const after = act(s, { type: 'DROP', playerId: 'a', cardIds: idsOf(handOf(s, 'a'), '4S') });
+    expect(labelsOf(handOf(after, 'a'))).toEqual(['KC']);
+    expect(after.phase).toBe('AWAITING_ACTION');
+    expect(after.currentPlayerId).toBe('b');
+    expect(after.round.closedPile).toHaveLength(s.round.closedPile.length);
+  });
+
+  it('a non-matching first-turn drop against the start card still draws', () => {
+    const s = scenario({
+      hands: { a: ['5S', 'KC'], b: ['2C'] },
+      openPile: [[null, ['4H']]],
+      turnNumber: 1,
+    });
+    expect(isMatchingDrop(s, card('5C'))).toBe(false);
+    const after = act(s, { type: 'DROP', playerId: 'a', cardIds: idsOf(handOf(s, 'a'), '5S') });
     expect(after.phase).toBe('AWAITING_DRAW');
   });
 
@@ -371,11 +386,22 @@ describe('TIMEOUT', () => {
     expect(labelsOf(handOf(after, 'a'))).toEqual(['2H']);
   });
 
+  it('matches the dealer’s start card on the first turn too (no draw)', () => {
+    const s = scenario({
+      hands: { a: ['9S', '2H'], b: ['2C'] },
+      openPile: [[null, ['9D']]],
+      turnNumber: 1,
+    });
+    const after = act(s, { type: 'TIMEOUT', playerId: 'a' });
+    expect(labelsOf(handOf(after, 'a'))).toEqual(['2H']);
+    expect(after.currentPlayerId).toBe('b');
+  });
+
   it('only draws if the player had already dropped', () => {
     const s = scenario({ hands: { a: ['9S', '2H'], b: ['2C'] }, closed: ['AD'] });
-    const d = act(s, { type: 'DROP', playerId: 'a', cardIds: idsOf(handOf(s, 'a'), '2H') });
+    const d = act(s, { type: 'DROP', playerId: 'a', cardIds: idsOf(handOf(s, 'a'), '9S') });
     const after = act(d, { type: 'TIMEOUT', playerId: 'a' });
-    expect(labelsOf(handOf(after, 'a'))).toEqual(['9S', 'AD']);
+    expect(labelsOf(handOf(after, 'a'))).toEqual(['2H', 'AD']);
   });
 
   it('calls Show for a player with an empty hand', () => {
@@ -491,5 +517,39 @@ describe('getPlayerView', () => {
     const dropped = act(state, { type: 'DROP', playerId: 'p1', cardIds: [p1.hand[0]!.id] });
     expect(getPlayerView(dropped, 'p1').pickableCards).toHaveLength(1);
     expect(getPlayerView(dropped, 'p2').pickableCards).toHaveLength(0);
+  });
+
+  describe('picked-up cards (showPickups)', () => {
+    const withPickup = (showPickups: boolean) =>
+      scenario({
+        hands: { a: ['4S', 'KC'], b: ['5C', '3H', '9D'] },
+        known: { b: ['5C', '3H'] },
+        config: { showPickups },
+      });
+    const knownOf = (v: ReturnType<typeof getPlayerView>, id: string) =>
+      labelsOf(v.players.find((p) => p.id === id)!.knownCards);
+
+    it('defaults to hidden', () => {
+      expect(DEFAULT_RULES.showPickups).toBe(false);
+    });
+
+    it('hidden: other players never receive them, not even in the raw view data', () => {
+      const s = withPickup(false);
+      const view = getPlayerView(s, 'a');
+      expect(knownOf(view, 'b')).toEqual([]);
+      const json = JSON.stringify(view);
+      for (const c of handOf(s, 'b')) expect(json).not.toContain(`"${c.id}"`);
+      // You still know what you picked up yourself.
+      expect(knownOf(getPlayerView(s, 'b'), 'b')).toEqual(['5C', '3H']);
+    });
+
+    it('shown: everyone sees them', () => {
+      expect(knownOf(getPlayerView(withPickup(true), 'a'), 'b')).toEqual(['5C', '3H']);
+    });
+
+    it('bots remember them either way', () => {
+      const view = getPlayerView(withPickup(false), 'a', { botMemory: true });
+      expect(knownOf(view, 'b')).toEqual(['5C', '3H']);
+    });
   });
 });
