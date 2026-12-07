@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMatch, DEFAULT_RULES, getPlayerView } from '@least-count/engine';
 import type { RoomView } from '@least-count/protocol';
+import { DEFAULT_PREFS } from '../../game/storage';
+import { inviteCodeFromLocation } from '../../net/session';
 import type { Online } from '../../net/useOnline';
 import { Lobby } from './Lobby';
 import { OnlineEntry } from './OnlineEntry';
 import { OnlineGame } from './OnlineGame';
+import { WAKING_TEXT } from './ServerWaking';
 
 const ok = async () => ({ ok: true as const });
 const noop = () => {};
@@ -60,7 +63,7 @@ function lobby(you: string): RoomView {
   };
 }
 
-const prefs = { fourColor: false };
+const prefs = DEFAULT_PREFS;
 
 describe('online screens', () => {
   it('renders the join form with an invite code and a removal notice', () => {
@@ -77,6 +80,50 @@ describe('online screens', () => {
     );
     expect(html).toContain('value="K7QXP"');
     expect(html).toContain('The host removed you');
+    expect(html).toContain('Server ready');
+    expect(html).not.toContain(WAKING_TEXT);
+  });
+
+  it('pre-fills the Join input from a ?room= invite link', () => {
+    const code = inviteCodeFromLocation({ search: '?room=k7qxp', hash: '' });
+    const html = renderToStaticMarkup(
+      <OnlineEntry
+        initialName=""
+        initialCode={code ?? ''}
+        removed={null}
+        connected
+        onCreate={ok}
+        onJoin={ok}
+        onBack={noop}
+      />,
+    );
+    expect(html).toMatch(/id="room-code"[^>]*value="K7QXP"/);
+  });
+
+  it('while the server wakes up, says so and offers bots meanwhile', () => {
+    const html = renderToStaticMarkup(
+      <OnlineEntry
+        initialName=""
+        initialCode=""
+        removed={null}
+        connected={false}
+        onCreate={ok}
+        onJoin={ok}
+        onBack={noop}
+        onPlayBots={noop}
+      />,
+    );
+    expect(html).toContain(WAKING_TEXT);
+    expect(html).toContain('Waking up game server (~30s)');
+    expect(html).toContain('Play vs bots while waiting');
+    expect(html).not.toContain('Connecting to the server');
+  });
+
+  it('gives the lobby a one-click Copy invite link button', () => {
+    const html = renderToStaticMarkup(
+      <Lobby room={lobby('b')} online={online} prefs={prefs} onPrefsChange={noop} />,
+    );
+    expect(html).toContain('Copy invite link');
   });
 
   it('gives the host controls and guests a read-only lobby', () => {
@@ -109,7 +156,10 @@ describe('online screens', () => {
       game: getPlayerView(state, 'a'),
       log: [{ id: 1, tone: 'round', actorId: null, text: 'Round 1 dealt. Open Joker: Q♠' }],
     };
-    const html = renderToStaticMarkup(<OnlineGame room={room} online={online} prefs={prefs} />);
+    const html = renderToStaticMarkup(
+      <OnlineGame room={room} online={online} prefs={{ ...prefs, tableTheme: 'vip' }} />,
+    );
+    expect(html).toContain('felt-vip');
     expect(html).toContain('Round 1 dealt');
     expect(html).toContain('Bot playing');
     expect(html).toContain('Your hand');

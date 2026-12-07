@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type CSSProperties, type ReactNode } fro
 import { AnimatePresence, motion } from 'motion/react';
 import type { BotLevel, Card as CardData, PlayerId, PlayerView } from '@least-count/engine';
 import type { ClientAction, LogEntry } from '@least-count/protocol';
+import type { TableTheme } from '../../game/storage';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
 import {
   dropLabel,
@@ -28,6 +29,8 @@ export interface TableViewProps {
   view: PlayerView;
   log: readonly LogEntry[];
   fourColor: boolean;
+  /** The cloth: Classic Felt (default) or VIP Lounge. Cards and controls look the same on both. */
+  tableTheme?: TableTheme | undefined;
   botLevels: Readonly<Record<PlayerId, BotLevel>>;
   /** Online only: seats whose player is offline, or played by a stand-in bot. */
   seatNotes?: Readonly<Record<PlayerId, 'offline' | 'standIn'>>;
@@ -132,7 +135,7 @@ export function TableView(props: TableViewProps) {
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className={`flex h-dvh overflow-hidden ${props.tableTheme === 'vip' ? 'felt-vip' : ''}`}>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-2 px-3 pt-safe">
           <Button variant="ghost" onClick={() => setLeaveOpen(true)}>

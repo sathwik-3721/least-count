@@ -1,0 +1,36 @@
+import type { Prefs, TableTheme } from '../game/storage';
+import { Panel, Segmented } from '../ui';
+
+const TABLE_OPTIONS: { value: TableTheme; label: string }[] = [
+  { value: 'felt', label: 'Classic Felt' },
+  { value: 'vip', label: 'VIP Lounge' },
+];
+
+export interface DisplayPrefsProps {
+  prefs: Prefs;
+  onPrefsChange: (prefs: Prefs) => void;
+}
+
+/** "Your display": personal settings that only change how this device draws the table. */
+export function DisplayPrefs({ prefs, onPrefsChange }: DisplayPrefsProps) {
+  return (
+    <Panel glass className="flex flex-col gap-4">
+      <h2 className="text-xl">Your display</h2>
+      <Segmented
+        label="Table"
+        value={prefs.tableTheme}
+        options={TABLE_OPTIONS}
+        onChange={(tableTheme) => onPrefsChange({ ...prefs, tableTheme })}
+      />
+      <Segmented
+        label="Four-color deck (green clubs, blue diamonds)"
+        value={prefs.fourColor}
+        options={[
+          { value: false, label: 'Off' },
+          { value: true, label: 'On' },
+        ]}
+        onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
+      />
+    </Panel>
+  );
+}

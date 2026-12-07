@@ -7,7 +7,10 @@ import { handOf, labelsOf, scenario, type Scenario } from './testing';
 import type { Action, GameState } from './types';
 
 function decide(state: GameState, level: BotLevel, playerId = state.currentPlayerId!) {
-  return chooseBotAction(getPlayerView(state, playerId), level, seedRng(1))?.action ?? null;
+  return (
+    chooseBotAction(getPlayerView(state, playerId, { botMemory: true }), level, seedRng(1))
+      ?.action ?? null
+  );
 }
 
 /** Labels of the cards a DROP action would put down. */
@@ -118,6 +121,23 @@ describe('Medium and Hard: dropping', () => {
         ],
       });
       expect(droppedLabels(s, decide(s, level))).toEqual(['7S', '7D']);
+    },
+  );
+
+  it.each(['medium', 'hard'] as const)(
+    '%s matches the dealer’s start card on the first turn',
+    (level) => {
+      const s = scenario({
+        hands: { a: ['7S', '7D', 'KH'], b: ['5C'] },
+        openPile: [[null, ['7C']]],
+        turnNumber: 1,
+      });
+      const action = decide(s, level);
+      expect(droppedLabels(s, action)).toEqual(['7S', '7D']);
+      const after = applyAction(s, action!);
+      if (!after.ok) throw new Error(after.error.message);
+      expect(after.state.phase).toBe('AWAITING_ACTION');
+      expect(after.state.currentPlayerId).toBe('b');
     },
   );
 

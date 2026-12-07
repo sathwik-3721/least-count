@@ -42,7 +42,18 @@ const text = (fg: string, bgs: string[], use: string): ContrastPair[] =>
 const ui = (fg: string, bgs: string[], use: string): ContrastPair[] =>
   bgs.map((bg) => ({ fg, bg, min: AA_UI, use }));
 
-const SURFACES = ['bg', 'panel', 'panel-raised', 'felt', 'felt-edge'];
+/** Everything text sits on: panels, both table cloths, and the lounge with its glass cards. */
+const SURFACES = [
+  'bg',
+  'panel',
+  'panel-raised',
+  'felt',
+  'felt-edge',
+  'vip',
+  'vip-edge',
+  'lounge',
+  'glass',
+];
 
 /** Every foreground/background pairing the UI uses. Add new pairs here as components grow. */
 export const CONTRAST_PAIRS: ContrastPair[] = [
@@ -67,4 +78,6 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   ...text('joker-ink', ['card-face'], 'printed joker ink'),
   ...ui('card-back-line', ['card-back'], 'card back pattern and emblem'),
   ...ui('card-face', SURFACES, 'card edge against the table'),
+  ...text('gold', ['lounge', 'glass', 'vip', 'vip-edge'], 'lounge title rule and accents'),
+  ...ui('vip-ring', ['vip-edge'], 'VIP Lounge table rail'),
 ];

@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_RULES } from '@least-count/engine';
+import { applySoloAction, HUMAN_ID, startSoloGame } from './solo';
+import { DEFAULT_PREFS, parsePrefs, parseSoloMatch } from './storage';
+
+/** What sessionStorage would hand back: the save, through JSON. */
+const throughJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
+
+describe('parsePrefs', () => {
+  it('defaults to Classic Felt and the two-color deck', () => {
+    expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
+    expect(parsePrefs({ fourColor: true })).toEqual({ fourColor: true, tableTheme: 'felt' });
+  });
+
+  it('keeps a valid table theme and drops anything else', () => {
+    expect(parsePrefs({ tableTheme: 'vip' }).tableTheme).toBe('vip');
+    expect(parsePrefs({ tableTheme: 'neon' }).tableTheme).toBe('felt');
+  });
+});
+
+describe('parseSoloMatch', () => {
+  const setup = { name: 'Asha', bots: ['medium', 'hard'] as const, config: DEFAULT_RULES };
+
+  it('round-trips a match in progress, so a refresh carries on where it was', () => {
+    const start = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
+    const card = start.state.players.find((p) => p.id === HUMAN_ID)!.hand[0]!;
+    const moved = applySoloAction(
+      start,
+      { type: 'DROP', playerId: HUMAN_ID, cardIds: [card.id] },
+      2000,
+    );
+    if (!moved.ok) throw new Error(moved.error.message);
+
+    const restored = parseSoloMatch(throughJson({ v: 1, game: moved.game }));
+    expect(restored).toEqual(moved.game);
+  });
+
+  it('rejects anything that is not a save from this version', () => {
+    const game = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
+    expect(parseSoloMatch(null)).toBeNull();
+    expect(parseSoloMatch('nope')).toBeNull();
+    expect(parseSoloMatch({ v: 2, game })).toBeNull();
+    expect(parseSoloMatch({ v: 1, game: { ...game, state: null } })).toBeNull();
+    expect(parseSoloMatch({ v: 1, game: { ...game, log: 'x' } })).toBeNull();
+    const noHuman = { ...game.state, players: game.state.players.filter((p) => p.id !== HUMAN_ID) };
+    expect(parseSoloMatch({ v: 1, game: { ...game, state: noHuman } })).toBeNull();
+  });
+});

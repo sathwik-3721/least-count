@@ -39,6 +39,14 @@ describe('dropLabel', () => {
     });
     expect(dropLabel(view, [card('S9')])).toEqual({ text: 'Match 9♠ · no draw', matching: true });
   });
+
+  it('says Match against the dealer’s start card on the first turn', () => {
+    const view = viewWith({
+      phase: 'AWAITING_ACTION',
+      openPile: [{ playerId: null, cards: [card('C9')] }],
+    });
+    expect(dropLabel(view, [card('S9')])).toEqual({ text: 'Match 9♠ · no draw', matching: true });
+  });
 });
 
 describe('sameRankIds', () => {

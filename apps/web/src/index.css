@@ -23,6 +23,18 @@
   --color-panel-raised: #212b27;
   --color-panel-border: #2c3833;
 
+  /*
+   * Lounge (menus and lobby, issue #37): a dim club room behind translucent glass cards with thin
+   * gold borders. `glass` is the darkest the glass cards get over the lounge backdrop, which is
+   * what the contrast test checks text against. `vip-*` is the optional VIP Lounge table cloth.
+   */
+  --color-lounge: #0a0c0e;
+  --color-glass: #16181b;
+  --color-gold: #d4af37;
+  --color-vip: #1b1e23;
+  --color-vip-edge: #0c0d10;
+  --color-vip-ring: #8c7433;
+
   --color-primary: #f2b544;
   --color-primary-hover: #f6c76b;
   --color-on-primary: #1a1405;
@@ -52,6 +64,10 @@
   --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Telugu', system-ui, sans-serif;
   --font-sans: 'Inter Variable', 'Noto Sans Telugu', system-ui, sans-serif;
   --font-card: 'Fraunces Variable', Georgia, serif;
+  /* The lounge's LEAST COUNT title. Fraunces is already self-hosted for the cards. */
+  --font-serif: 'Fraunces Variable', Georgia, serif;
+  /* Small labels (room codes, seat counts, server status): the system mono, nothing to download. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 10px rgb(0 0 0 / 0.25);
   --shadow-glow-primary: 0 0 0 2px var(--color-primary), 0 0 18px rgb(242 181 68 / 0.45);
@@ -226,6 +242,59 @@
     inset 0 0 0 10px rgb(255 255 255 / 0.06),
     inset 0 14px 40px rgb(0 0 0 / 0.45),
     0 18px 50px rgb(0 0 0 / 0.5);
+}
+
+/*
+ * VIP Lounge table (a player preference): swaps the cloth's colors for charcoal with a gold rail.
+ * It only redefines the felt variables, so `felt`, `felt-rail` and anything on the cloth follow,
+ * and the cards and controls on top stay exactly as high-contrast as on Classic Felt.
+ */
+@utility felt-vip {
+  --color-felt: var(--color-vip);
+  --color-felt-edge: var(--color-vip-edge);
+  --color-felt-ring: var(--color-vip-ring);
+}
+
+/*
+ * The lounge: menus and the lobby. A CSS-only stand-in for a dim club room (a warm pendant light
+ * from above, a glimpse of red leather and green baize, fine grain), under the vignette from
+ * issue #37, rgba(10, 12, 14) from 0.55 in the middle to 0.88 at the edges. Painted on a fixed
+ * layer behind the page, so it stays put while content scrolls.
+ */
+@utility lounge {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--color-lounge);
+
+  &::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, rgb(10 12 14 / 0.55) 0%, rgb(10 12 14 / 0.88) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"),
+      radial-gradient(ellipse 55% 38% at 50% 0%, rgb(212 175 55 / 0.22), transparent 70%),
+      radial-gradient(ellipse 45% 35% at 8% 92%, rgb(122 32 38 / 0.35), transparent 70%),
+      radial-gradient(ellipse 50% 38% at 92% 88%, rgb(19 57 43 / 0.55), transparent 70%),
+      linear-gradient(180deg, #1d1813 0%, #111316 55%, var(--color-lounge) 100%);
+  }
+}
+
+/*
+ * Lounge cards: translucent glass with a thin gold border. Without backdrop-filter they fall back
+ * to a near-solid fill, so text never sits on an unblurred busy background.
+ */
+@utility glass {
+  background-color: rgb(22 24 27 / 0.62);
+  border: 1px solid rgb(212 175 55 / 0.35);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: rgb(22 24 27 / 0.96);
+  }
 }
 
 /* Scores, timers and room codes: numbers that don't jitter as they change. */

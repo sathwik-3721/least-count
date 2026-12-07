@@ -45,6 +45,11 @@ export {
   reentryScore,
   type MatchSetup,
 } from './LeastCountEngine';
-export { getPlayerView, type PlayerView, type PublicPlayer } from './PlayerView';
+export {
+  getPlayerView,
+  type PlayerView,
+  type PlayerViewOptions,
+  type PublicPlayer,
+} from './PlayerView';
 export { BOT_LEVELS, chooseBotAction, type BotDecision, type BotLevel } from './BotPlayer';
 export { runBotMatch, type BotMatchOptions, type BotMatchResult } from './simulation';

@@ -31,7 +31,8 @@ export function RulesModal({ open, onClose }: { open: boolean; onClose: () => vo
         </p>
         <p>
           <strong className="text-text">Matching drop:</strong> if you drop the same rank the
-          previous player just dropped, you skip the draw and your hand shrinks.
+          previous player just dropped (or the start card, on the first turn), you skip the draw and
+          your hand shrinks.
         </p>
         <p>
           <strong className="text-text">Show:</strong> at the start of your turn, if your hand total

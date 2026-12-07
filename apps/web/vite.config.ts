@@ -10,6 +10,8 @@ export default defineConfig({
     // that can reach this page (run `npm run dev -w @least-count/web -- --host` to allow that).
     proxy: {
       '/socket.io': { target: 'http://localhost:3001', ws: true },
+      // The home screen pings this to wake the (possibly sleeping) server early.
+      '/health': { target: 'http://localhost:3001' },
     },
   },
 });

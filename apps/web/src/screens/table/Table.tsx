@@ -1,5 +1,5 @@
 import { toEngineAction } from '@least-count/protocol';
-import { HUMAN_ID, type SoloSetup } from '../../game/solo';
+import { HUMAN_ID, type SoloGame, type SoloSetup } from '../../game/solo';
 import type { Prefs } from '../../game/storage';
 import { useSoloGame } from '../../game/useSoloGame';
 import { Button } from '../../ui';
@@ -8,14 +8,16 @@ import { TableView } from './TableView';
 
 export interface TableProps {
   setup: SoloSetup;
+  /** A match saved before a refresh, to carry on instead of dealing a new one. */
+  restored?: SoloGame | null;
   prefs: Prefs;
   onLeave: () => void;
   onChangeSetup: () => void;
 }
 
 /** Solo play: the table, driven by a match running in this browser. */
-export function Table({ setup, prefs, onLeave, onChangeSetup }: TableProps) {
-  const solo = useSoloGame(setup);
+export function Table({ setup, restored, prefs, onLeave, onChangeSetup }: TableProps) {
+  const solo = useSoloGame(setup, restored);
   const { game, view } = solo;
 
   return (
@@ -25,6 +27,7 @@ export function Table({ setup, prefs, onLeave, onChangeSetup }: TableProps) {
       view={view}
       log={game.log}
       fourColor={prefs.fourColor}
+      tableTheme={prefs.tableTheme}
       botLevels={game.bots}
       turnStartedAt={solo.turnStartedAt}
       countdownRunning={solo.countdownRunning}
@@ -33,7 +36,7 @@ export function Table({ setup, prefs, onLeave, onChangeSetup }: TableProps) {
       clearError={solo.clearError}
       nextRound={solo.nextRound}
       skipToEnd={solo.skipToEnd}
-      leaveWarning="The match won't be saved."
+      leaveWarning="This match will end. A refresh keeps it, but leaving doesn't."
       onLeave={onLeave}
       matchEnd={
         <MatchEnd

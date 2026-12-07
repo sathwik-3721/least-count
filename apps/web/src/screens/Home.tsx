@@ -2,7 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { buildDeck } from '@least-count/engine';
 import type { SoloSetup } from '../game/solo';
-import { Button, Card, EASE_OUT } from '../ui';
+import { useServerStatus, wakeServer, type ServerStatus } from '../net/health';
+import { Button, Card, EASE_OUT, StatusDot, type StatusDotTone } from '../ui';
 import { RulesModal } from './RulesModal';
 
 const FAN = (() => {
@@ -52,9 +53,19 @@ export interface HomeProps {
   onQuickDeal?: () => void;
 }
 
+const SERVER_DOT: Record<ServerStatus, { tone: StatusDotTone; label: string }> = {
+  online: { tone: 'ok', label: 'Server ready' },
+  waking: { tone: 'pending', label: 'Waking server' },
+  offline: { tone: 'down', label: 'Server offline' },
+};
+
 export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const tilt = usePointerTilt();
+  // Wake the (possibly sleeping) game server now, silently, so it's ready by the time someone
+  // taps "Play with friends". Solo play never waits on it.
+  useEffect(wakeServer, []);
+  const server = SERVER_DOT[useServerStatus()];
   const enter = (delay: number) => ({
     initial: { opacity: 0, y: 8 },
     animate: { opacity: 1, y: 0 },
@@ -62,7 +73,7 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
   });
 
   return (
-    <main className="felt flex min-h-dvh flex-col items-center justify-center gap-10 px-6 py-safe text-center">
+    <main className="lounge flex min-h-dvh flex-col items-center justify-center gap-10 px-6 py-safe text-center">
       <motion.div
         className="flex h-28 max-w-full items-end justify-center sm:h-36"
         style={{ rotate: tilt.rotate, x: tilt.x }}
@@ -106,7 +117,10 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
       </motion.div>
 
       <motion.div className="flex max-w-md flex-col gap-3" {...enter(0.3)}>
-        <h1 className="text-5xl sm:text-6xl">Least Count</h1>
+        <h1 className="font-serif text-5xl font-semibold tracking-[0.12em] uppercase sm:text-6xl">
+          Least Count
+        </h1>
+        <span aria-hidden className="mx-auto h-px w-24 bg-gold" />
         <p className="text-lg text-text-muted">
           Get your hand total as low as you can, then call Show.
         </p>
@@ -123,6 +137,7 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
           </Button>
         )}
         <Button onClick={onPlayOnline}>Play with friends</Button>
+        <StatusDot tone={server.tone} label={server.label} className="self-center" />
         <Button variant="ghost" className="text-text-muted" onClick={() => setRulesOpen(true)}>
           How to play
         </Button>

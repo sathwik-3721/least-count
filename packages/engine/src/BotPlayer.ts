@@ -160,7 +160,8 @@ class BotContext {
 
     // Expected hand total after dropping each group (and drawing, unless it's a matching drop).
     const top = this.view.openPile[this.view.openPile.length - 1];
-    const matchKey: RankKey | null = top && top.playerId !== null ? rankKey(top.cards[0]!) : null;
+    // The dealer's start card counts too, so turn 1 can be a matching drop.
+    const matchKey: RankKey | null = top ? rankKey(top.cards[0]!) : null;
     const bestPickup = top ? Math.min(...top.cards.map((c) => this.value(c))) : Infinity;
     const drawCost = Math.min(this.expectedDraw, bestPickup);
 
