@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseBotAction, seedRng, type PlayerId } from '@least-count/engine';
-import { NEXT_ROUND_SECONDS, SEAT_HOLD_SECONDS, type ClientAction } from '@least-count/protocol';
+import {
+  NEXT_ROUND_SECONDS,
+  REACTION_BURST,
+  REACTION_MIN_GAP_MS,
+  SEAT_HOLD_SECONDS,
+  type ClientAction,
+} from '@least-count/protocol';
 import { systemClock } from './clock';
 import { Room, RoomError } from './Room';
 
@@ -21,6 +27,7 @@ function makeRoom() {
   const events = {
     changes: 0,
     removed: [] as { playerId: PlayerId; reason: string }[],
+    reactions: [] as { playerId: PlayerId; emoji: string }[],
     closed: false,
   };
   const room = new Room('ABCDE', HOST, {
@@ -30,6 +37,7 @@ function makeRoom() {
       onChange: () => events.changes++,
       onSeatRemoved: (_r, playerId, reason) => events.removed.push({ playerId, reason }),
       onClose: () => (events.closed = true),
+      onReaction: (_r, playerId, emoji) => events.reactions.push({ playerId, emoji }),
     },
   });
   return { room, events, host: room.hostId };
@@ -303,5 +311,59 @@ describe('playing', () => {
     const { room, host } = startedWithBot();
     expect(() => room.update(host, { config: { showLimit: 7 } })).toThrow('between games');
     expect(() => room.addBot(host, 'easy')).toThrow('game is over');
+  });
+});
+
+describe('reactions', () => {
+  function playing() {
+    const made = makeRoom();
+    const guest = made.room.join(T2, 'Ravi');
+    made.room.update(made.host, { config: { turnTimerSeconds: 0 } });
+    made.room.start(made.host);
+    return { ...made, guest };
+  }
+
+  it('passes a reaction on without changing the room or its log', () => {
+    const { room, host, events } = playing();
+    const before = { changes: events.changes, log: room.view(host).log };
+    room.react(host, '🔥');
+    expect(events.reactions).toEqual([{ playerId: host, emoji: '🔥' }]);
+    expect(events.changes).toBe(before.changes);
+    expect(room.view(host).log).toEqual(before.log);
+  });
+
+  it('only works at the table', () => {
+    const { room, host, events } = makeRoom();
+    expect(() => room.react(host, '👍')).toThrow('for the table');
+    expect(events.reactions).toEqual([]);
+  });
+
+  it('allows one reaction a second', () => {
+    const { room, host, events } = playing();
+    room.react(host, '👍');
+    vi.advanceTimersByTime(REACTION_MIN_GAP_MS - 1);
+    expect(() => room.react(host, '👍')).toThrow('Slow down');
+    vi.advanceTimersByTime(1);
+    room.react(host, '👍');
+    expect(events.reactions).toHaveLength(2);
+  });
+
+  it(`allows at most ${REACTION_BURST.count} in ${REACTION_BURST.windowMs / 1000} s`, () => {
+    const { room, host, guest, events } = playing();
+    for (let i = 0; i < REACTION_BURST.count; i++) {
+      room.react(host, '😂');
+      vi.advanceTimersByTime(REACTION_MIN_GAP_MS);
+    }
+    // Spaced a second apart, the next one still breaks the burst limit…
+    expect(() => room.react(host, '😂')).toThrow('Slow down');
+    // …but each player has their own budget.
+    room.react(guest, '😮');
+    // Once the first reaction leaves the window, there's room for one more.
+    vi.advanceTimersByTime(REACTION_BURST.windowMs - REACTION_BURST.count * REACTION_MIN_GAP_MS);
+    room.react(host, '😂');
+    expect(() => room.react(host, '😂')).toThrow('Slow down');
+    expect(events.reactions.filter((r) => r.playerId === host)).toHaveLength(
+      REACTION_BURST.count + 1,
+    );
   });
 });

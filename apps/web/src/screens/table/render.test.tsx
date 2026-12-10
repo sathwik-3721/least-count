@@ -130,7 +130,7 @@ describe('table rendering', () => {
     const html = renderToStaticMarkup(
       <SoloSetup
         initial={{ name: '', bots: ['easy', 'hard'], config: DEFAULT_RULES }}
-        prefs={{ fourColor: false, tableTheme: 'vip' }}
+        prefs={{ fourColor: false, tableTheme: 'vip', muteReactions: false }}
         onPrefsChange={noop}
         onStart={noop}
         onBack={noop}
@@ -138,6 +138,8 @@ describe('table rendering', () => {
     );
     expect(html).toContain('Ravi');
     expect(html).toContain('VIP Lounge');
+    // Reactions are online only: solo setup doesn't offer to mute them.
+    expect(html).not.toContain('emoji reactions');
     expect(html).toContain('Lakshmi');
     expect(html).toContain('Bad Show penalty');
   });

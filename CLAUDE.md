@@ -129,6 +129,11 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - It validates every payload (`validate.ts`) and maps sockets to seats.
   - After each room change, it sends each connected player their own `RoomView`.
   - `maxHttpBufferSize` is kept small, and the number of rooms is capped (`MAX_ROOMS`).
+- **Emoji reactions** (issue #36): `room:react` sends one of the fixed `REACTIONS` (`protocol/src/room.ts`); the server answers everyone seated in that room with `room:reaction`.
+  - `validate.ts` (`parseReaction`) refuses anything not in the list. `Room.react()` only works while playing and rate limits each player on the room's clock: one per `REACTION_MIN_GAP_MS` (1 s) and `REACTION_BURST` (5 in 10 s). Refusals come back as `RoomError` "Slow down a little".
+  - Reactions are fire-and-forget: they never touch room state, the move log or `onChange`. `RoomEvents.onReaction` carries them, and `socket.ts` emits only to that room's seated sockets.
+  - Web: `useOnline` keeps `reactions` (one per player, cleared after `REACTION_SHOW_MS`, with an `id` so a repeat replays) and a `react()` action. `screens/table/Reactions.tsx` has `ReactionBubble` (pop in under 300 ms, float up, fade; instant under reduced motion) and `ReactionTray` (header **React** button, six emojis, mute checkbox). `TableView` takes an optional `reactions` prop, so solo play has none.
+  - `Prefs.muteReactions` (in `lc.prefs.v1`) hides other players' reactions; your own still show. It's in the tray and in the lobby's `DisplayPrefs` (`showReactions`). Emoji names for screen readers are in `game/reactions.ts`.
 - **Clock skew:** the server sends `turnElapsedMs`, not a timestamp. The client adds it to the moment the state arrived, so timers look right whatever each device's clock says.
 - **Web:**
   - `net/useOnline.ts` holds the one socket for the online screens, resumes the saved room on every (re)connect, and turns requests into promises (8 s timeout).
@@ -201,4 +206,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - A "Picked-up cards" host rule (`showPickups`, default Hidden).
   - Checks: 220 tests, typecheck, lint, format, build and the networked smoke all pass. The sim still ranks Hard > Medium > Easy.
   - Suited runs (in the issue's title) were left out on purpose and need their own issue.
+- **Issue #36 (emoji reactions)** on `feat/emoji-reactions` (PR to `main`), not yet committed. Checks: 227 tests, typecheck, lint, format, build and the networked smoke all pass. Not yet checked by eye in a browser (two tabs at 360 px and desktop).
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

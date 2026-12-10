@@ -9,7 +9,16 @@ const throughJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value
 describe('parsePrefs', () => {
   it('defaults to Classic Felt and the two-color deck', () => {
     expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
-    expect(parsePrefs({ fourColor: true })).toEqual({ fourColor: true, tableTheme: 'felt' });
+    expect(parsePrefs({ fourColor: true })).toEqual({
+      fourColor: true,
+      tableTheme: 'felt',
+      muteReactions: false,
+    });
+  });
+
+  it("keeps the reactions mute, off unless it's exactly true", () => {
+    expect(parsePrefs({ muteReactions: true }).muteReactions).toBe(true);
+    expect(parsePrefs({ muteReactions: 'yes' }).muteReactions).toBe(false);
   });
 
   it('keeps a valid table theme and drops anything else', () => {

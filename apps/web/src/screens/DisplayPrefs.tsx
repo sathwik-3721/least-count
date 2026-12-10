@@ -9,10 +9,12 @@ const TABLE_OPTIONS: { value: TableTheme; label: string }[] = [
 export interface DisplayPrefsProps {
   prefs: Prefs;
   onPrefsChange: (prefs: Prefs) => void;
+  /** Online: also offer to mute other players' emoji reactions. */
+  showReactions?: boolean;
 }
 
 /** "Your display": personal settings that only change how this device draws the table. */
-export function DisplayPrefs({ prefs, onPrefsChange }: DisplayPrefsProps) {
+export function DisplayPrefs({ prefs, onPrefsChange, showReactions = false }: DisplayPrefsProps) {
   return (
     <Panel glass className="flex flex-col gap-4">
       <h2 className="text-xl">Your display</h2>
@@ -31,6 +33,17 @@ export function DisplayPrefs({ prefs, onPrefsChange }: DisplayPrefsProps) {
         ]}
         onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
       />
+      {showReactions && (
+        <Segmented
+          label="Other players' emoji reactions"
+          value={prefs.muteReactions}
+          options={[
+            { value: false, label: 'Show' },
+            { value: true, label: 'Mute' },
+          ]}
+          onChange={(muteReactions) => onPrefsChange({ ...prefs, muteReactions })}
+        />
+      )}
     </Panel>
   );
 }

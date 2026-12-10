@@ -11,10 +11,11 @@ export interface OnlineGameProps {
   room: RoomView;
   online: Online;
   prefs: Prefs;
+  onPrefsChange: (prefs: Prefs) => void;
 }
 
 /** Online play: the table, driven by the server's view of the match. */
-export function OnlineGame({ room, online, prefs }: OnlineGameProps) {
+export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGameProps) {
   const [error, setError] = useState<string | null>(null);
   const game = room.game!;
   const isHost = room.you === room.hostId;
@@ -27,6 +28,11 @@ export function OnlineGame({ room, online, prefs }: OnlineGameProps) {
     if (seat.botControlled) seatNotes[seat.id] = 'standIn';
     else if (!seat.connected) seatNotes[seat.id] = 'offline';
   }
+
+  // Muted: only your own reactions still show.
+  const shownReactions = prefs.muteReactions
+    ? Object.fromEntries(Object.entries(online.reactions).filter(([id]) => id === room.you))
+    : online.reactions;
 
   async function act(move: ClientAction) {
     const result = await online.act(move);
@@ -52,6 +58,12 @@ export function OnlineGame({ room, online, prefs }: OnlineGameProps) {
       notice={online.connection === 'online' ? null : 'Reconnecting…'}
       leaveWarning="A bot will take your seat for the rest of this match."
       onLeave={() => void online.leave()}
+      reactions={{
+        shown: shownReactions,
+        onReact: (emoji) => void online.react(emoji),
+        muted: prefs.muteReactions,
+        onMutedChange: (muteReactions) => onPrefsChange({ ...prefs, muteReactions }),
+      }}
       matchEnd={
         <MatchEnd
           view={game}

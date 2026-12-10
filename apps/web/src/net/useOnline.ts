@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { BotLevel, PlayerId } from '@least-count/engine';
-import type {
-  Ack,
-  ClientAction,
-  ClientToServerEvents,
-  RemovedReason,
-  RoomUpdate,
-  RoomView,
-  ServerToClientEvents,
+import {
+  REACTION_SHOW_MS,
+  type Ack,
+  type ClientAction,
+  type ClientToServerEvents,
+  type Reaction,
+  type RemovedReason,
+  type RoomUpdate,
+  type RoomView,
+  type ServerToClientEvents,
 } from '@least-count/protocol';
 import { SERVER_URL } from './health';
 import { saveRoomCode, savedRoomCode, tabToken } from './session';
@@ -21,6 +23,12 @@ const RESUME_RETRY_MS = 1_500;
 
 export type Connection = 'connecting' | 'online' | 'offline';
 
+/** A reaction on show over someone's seat. `id` changes with each one, so a repeat replays. */
+export interface ShownReaction {
+  readonly id: number;
+  readonly emoji: Reaction;
+}
+
 export interface OnlineState {
   connection: Connection;
   room: RoomView | null;
@@ -30,6 +38,8 @@ export interface OnlineState {
   removed: RemovedReason | null;
   /** True while resuming a saved seat after a refresh. */
   resuming: boolean;
+  /** The reaction showing over each seat, for REACTION_SHOW_MS after it arrives. */
+  reactions: Readonly<Record<PlayerId, ShownReaction>>;
 }
 
 /**
@@ -44,6 +54,7 @@ export function useOnline() {
     receivedAt: 0,
     removed: null,
     resuming: savedRoomCode() !== null,
+    reactions: {},
   }));
 
   useEffect(() => {
@@ -51,6 +62,8 @@ export function useOnline() {
     socketRef.current = socket;
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const reactionTimers = new Set<ReturnType<typeof setTimeout>>();
+    let reactionId = 0;
 
     /**
      * Asks for this tab's saved seat back. `resuming` stays true until the server actually
@@ -94,11 +107,26 @@ export function useOnline() {
     });
     socket.on('room:removed', ({ reason }) => {
       saveRoomCode(null);
-      setState((s) => ({ ...s, room: null, removed: reason }));
+      setState((s) => ({ ...s, room: null, removed: reason, reactions: {} }));
+    });
+    socket.on('room:reaction', ({ playerId, emoji }) => {
+      const id = ++reactionId;
+      setState((s) => ({ ...s, reactions: { ...s.reactions, [playerId]: { id, emoji } } }));
+      const timer = setTimeout(() => {
+        reactionTimers.delete(timer);
+        setState((s) => {
+          // A newer reaction from the same player replaced this one: leave it be.
+          if (s.reactions[playerId]?.id !== id) return s;
+          const { [playerId]: _gone, ...rest } = s.reactions;
+          return { ...s, reactions: rest };
+        });
+      }, REACTION_SHOW_MS);
+      reactionTimers.add(timer);
     });
 
     return () => {
       clearTimeout(retryTimer);
+      for (const timer of reactionTimers) clearTimeout(timer);
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
@@ -144,7 +172,7 @@ export function useOnline() {
     leave: useCallback(async () => {
       const result = await request('room:leave');
       saveRoomCode(null);
-      setState((s) => ({ ...s, room: null }));
+      setState((s) => ({ ...s, room: null, reactions: {} }));
       return result;
     }, [request]),
     update: useCallback((update: RoomUpdate) => request('room:update', update), [request]),
@@ -162,6 +190,8 @@ export function useOnline() {
     nextRound: useCallback(() => request('game:nextRound'), [request]),
     backToLobby: useCallback(() => request('game:backToLobby'), [request]),
     act: useCallback((move: ClientAction) => request('game:action', move), [request]),
+    /** Refusals (too fast) aren't worth showing: the tray just doesn't pop anything. */
+    react: useCallback((emoji: Reaction) => request('room:react', { emoji }), [request]),
     dismissRemoved: useCallback(() => setState((s) => ({ ...s, removed: null })), []),
   };
 

@@ -1,4 +1,5 @@
 import type { BotLevel, PublicPlayer } from '@least-count/engine';
+import type { ShownReaction } from '../../net/useOnline';
 import {
   AlertIcon,
   AnimatedNumber,
@@ -8,6 +9,7 @@ import {
   ThinkingDots,
   TimerRing,
 } from '../../ui';
+import { ReactionBubble } from './Reactions';
 
 export interface SeatProps {
   player: PublicPlayer;
@@ -25,6 +27,8 @@ export interface SeatProps {
   timerFraction?: number | null | undefined;
   /** Width classes; the mobile row sizes seats to fit, the oval uses a fixed width. */
   className?: string;
+  /** Online only: an emoji reaction popping over the seat. */
+  reaction?: ShownReaction | undefined;
 }
 
 const LEVEL_SHORT: Record<BotLevel, string> = { easy: 'Easy', medium: 'Med', hard: 'Hard' };
@@ -42,6 +46,7 @@ export function Seat({
   note = null,
   timerFraction = null,
   className = 'w-[6.5rem] sm:w-32',
+  reaction,
 }: SeatProps) {
   const out = player.status === 'eliminated';
   const danger = !out && player.score >= eliminationScore * 0.8;
@@ -130,6 +135,8 @@ export function Seat({
           ))}
         </div>
       )}
+
+      <ReactionBubble reaction={reaction} className="-top-6" />
 
       {isTurn && secondsLeft !== null && (
         <span

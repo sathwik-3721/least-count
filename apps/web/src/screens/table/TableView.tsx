@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { BotLevel, Card as CardData, PlayerId, PlayerView } from '@least-count/engine';
-import type { ClientAction, LogEntry } from '@least-count/protocol';
+import type { ClientAction, LogEntry, Reaction } from '@least-count/protocol';
+import { REACTION_NAMES } from '../../game/reactions';
 import type { TableTheme } from '../../game/storage';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
 import {
@@ -15,11 +16,22 @@ import {
 import { AlertIcon, Button, EASE_OUT, fractionLeft, Modal, Pill } from '../../ui';
 import { Piles } from './Piles';
 import { PlayerArea } from './PlayerArea';
+import { ReactionBubble, ReactionTray } from './Reactions';
 import { RoundEndModal } from './RoundEndModal';
 import { Scoreboard } from './Scoreboard';
 import { Seat } from './Seat';
 import { ShowReveal } from './ShowReveal';
 import { useHandDrag } from './useHandDrag';
+import type { ShownReaction } from '../../net/useOnline';
+
+/** Online only: quick emoji reactions over the seats, and the tray to send one. */
+export interface TableReactions {
+  /** What's showing over each seat right now (yours included). Muted players are left out. */
+  shown: Readonly<Record<PlayerId, ShownReaction>>;
+  onReact: (emoji: Reaction) => void;
+  muted: boolean;
+  onMutedChange: (muted: boolean) => void;
+}
 
 /**
  * The table, for solo and online play alike. It only shows a PlayerView and reports moves;
@@ -51,6 +63,8 @@ export interface TableViewProps {
   onLeave: () => void;
   /** Shown instead of the table once the match is over and the player asks for results. */
   matchEnd: ReactNode;
+  /** Online only. Leave out and there's no React button. */
+  reactions?: TableReactions | undefined;
 }
 
 /**
@@ -126,8 +140,18 @@ export function TableView(props: TableViewProps) {
       fourColor={fourColor}
       isWild={(card) => isWildIn(view, card)}
       note={props.seatNotes?.[p.id]}
+      reaction={props.reactions?.shown[p.id]}
     />
   );
+  const reactionText = props.reactions
+    ? Object.entries(props.reactions.shown)
+        .map(([id, r]) => {
+          const who = id === view.you ? 'You' : view.players.find((p) => p.id === id)?.name;
+          return who ? `${who}: ${REACTION_NAMES[r.emoji]}` : '';
+        })
+        .filter(Boolean)
+        .join('. ')
+    : '';
   const latest = log.at(-1);
   const latestText = latest ? logText(view, latest) : '';
   const scoreboard = (layout: 'drawer' | 'sheet') => (
@@ -148,6 +172,13 @@ export function TableView(props: TableViewProps) {
             <span className="numeric mr-2 font-semibold text-text">Round {view.roundNumber}</span>
             <LatestMove id={latest?.id} text={latestText} className="hidden sm:inline" />
           </p>
+          {props.reactions && (
+            <ReactionTray
+              onReact={props.reactions.onReact}
+              muted={props.reactions.muted}
+              onMutedChange={props.reactions.onMutedChange}
+            />
+          )}
           <Button variant="ghost" className="md:hidden" onClick={() => setScoresOpen(true)}>
             Scores
           </Button>
@@ -220,6 +251,17 @@ export function TableView(props: TableViewProps) {
           </div>
         </div>
 
+        {props.reactions && (
+          <>
+            <p aria-live="polite" className="sr-only">
+              {reactionText}
+            </p>
+            {/* Your own reaction pops just above your hand. */}
+            <div className="relative h-0">
+              <ReactionBubble reaction={props.reactions.shown[view.you]} className="-top-3" />
+            </div>
+          </>
+        )}
         <PlayerArea
           view={view}
           fourColor={fourColor}

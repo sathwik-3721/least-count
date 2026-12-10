@@ -23,11 +23,14 @@ import {
   describeAction,
   logFor,
   NEXT_ROUND_SECONDS,
+  REACTION_BURST,
+  REACTION_MIN_GAP_MS,
   roundDealtEntry,
   SEAT_HOLD_SECONDS,
   toEngineAction,
   type ClientAction,
   type LogEntry,
+  type Reaction,
   type RemovedReason,
   type RoomUpdate,
   type RoomView,
@@ -45,6 +48,8 @@ export interface RoomEvents {
   onSeatRemoved(room: Room, playerId: PlayerId, reason: RemovedReason): void;
   /** No humans are left. The room has already stopped its timers. */
   onClose(room: Room): void;
+  /** A player reacted: pass it to everyone at the table. Not part of the room's state. */
+  onReaction(room: Room, playerId: PlayerId, emoji: Reaction): void;
 }
 
 export interface RoomDeps {
@@ -94,6 +99,8 @@ export class Room {
   private log: LogEntry[] = [];
   private turnStartedAt = 0;
   private gameTimer: unknown = null;
+  /** When each player last reacted (only the times inside the burst window are kept). */
+  private readonly reactedAt = new Map<PlayerId, number[]>();
 
   constructor(
     code: string,
@@ -271,6 +278,31 @@ export class Room {
     if (seat.kind !== 'human') throw new RoomError('That seat is played by a bot');
     const error = this.apply(toEngineAction(move, playerId));
     if (error) throw new RoomError(error);
+  }
+
+  /**
+   * A quick reaction, passed straight to everyone at the table. Rate limited per player: one a
+   * second, and REACTION_BURST.count within its window.
+   */
+  react(playerId: PlayerId, emoji: Reaction) {
+    const seat = this.seat(playerId);
+    if (seat.kind !== 'human') throw new RoomError('That seat is played by a bot');
+    if (this.status !== 'playing') throw new RoomError('Reactions are for the table');
+    const now = this.deps.clock.now();
+    const recent = (this.reactedAt.get(playerId) ?? []).filter(
+      (t) => now - t < REACTION_BURST.windowMs,
+    );
+    const last = recent.at(-1);
+    if (
+      (last !== undefined && now - last < REACTION_MIN_GAP_MS) ||
+      recent.length >= REACTION_BURST.count
+    ) {
+      this.reactedAt.set(playerId, recent);
+      throw new RoomError('Slow down a little');
+    }
+    recent.push(now);
+    this.reactedAt.set(playerId, recent);
+    this.deps.events.onReaction(this, playerId, emoji);
   }
 
   // -------------------------------------------------------------------------

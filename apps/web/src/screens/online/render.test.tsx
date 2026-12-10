@@ -20,6 +20,7 @@ const online = {
   receivedAt: 0,
   removed: null,
   resuming: false,
+  reactions: {},
   create: ok,
   join: ok,
   leave: ok,
@@ -32,6 +33,7 @@ const online = {
   nextRound: ok,
   backToLobby: ok,
   act: ok,
+  react: ok,
   dismissRemoved: noop,
 } as unknown as Online;
 
@@ -124,6 +126,7 @@ describe('online screens', () => {
       <Lobby room={lobby('b')} online={online} prefs={prefs} onPrefsChange={noop} />,
     );
     expect(html).toContain('Copy invite link');
+    expect(html).toContain('Other players&#x27; emoji reactions');
   });
 
   it('gives the host controls and guests a read-only lobby', () => {
@@ -144,24 +147,58 @@ describe('online screens', () => {
     expect(guest).toContain('Waiting for Asha to deal');
   });
 
-  it('renders the table from a room view', () => {
+  function playingRoom(): RoomView {
     const state = createMatch({
       players: seats.map(({ id, name }) => ({ id, name })),
       seed: 3,
     });
-    const room: RoomView = {
+    return {
       ...lobby('a'),
       status: 'playing',
       seats: seats.map((s) => (s.id === 'b' ? { ...s, botControlled: true } : s)),
       game: getPlayerView(state, 'a'),
       log: [{ id: 1, tone: 'round', actorId: null, text: 'Round 1 dealt. Open Joker: Q♠' }],
     };
+  }
+
+  it('renders the table from a room view', () => {
     const html = renderToStaticMarkup(
-      <OnlineGame room={room} online={online} prefs={{ ...prefs, tableTheme: 'vip' }} />,
+      <OnlineGame
+        room={playingRoom()}
+        online={online}
+        prefs={{ ...prefs, tableTheme: 'vip' }}
+        onPrefsChange={noop}
+      />,
     );
     expect(html).toContain('felt-vip');
     expect(html).toContain('Round 1 dealt');
     expect(html).toContain('Bot playing');
     expect(html).toContain('Your hand');
+  });
+
+  it("shows reactions over seats, and hides other players' when muted", () => {
+    const reacting = {
+      ...online,
+      reactions: { a: { id: 1, emoji: '🔥' }, b: { id: 2, emoji: '😂' } },
+    } as Online;
+    const render = (muteReactions: boolean) =>
+      renderToStaticMarkup(
+        <OnlineGame
+          room={playingRoom()}
+          online={reacting}
+          prefs={{ ...prefs, muteReactions }}
+          onPrefsChange={noop}
+        />,
+      );
+
+    const shown = render(false);
+    expect(shown).toContain('aria-label="React"');
+    expect(shown).toContain('🔥');
+    expect(shown).toContain('😂');
+    expect(shown).toContain('You: fire. Ravi: laughing');
+
+    const muted = render(true);
+    expect(muted).toContain('🔥'); // your own still shows
+    expect(muted).not.toContain('😂');
   });
 });
