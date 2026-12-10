@@ -82,7 +82,7 @@ export function useSoloGame(setup: SoloSetup, restored?: SoloGame | null) {
         if (result.ok) update(() => result.game);
         else console.error(`Bot ${step.playerId} move rejected`, result.error);
       },
-      botDelay(game, step.action),
+      botDelay(game, step.action, Date.now()),
     );
     return () => clearTimeout(timer);
   }, [game, update]);

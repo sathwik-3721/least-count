@@ -46,6 +46,7 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
       log={room.log}
       fourColor={prefs.fourColor}
       tableTheme={prefs.tableTheme}
+      orientation={prefs.orientation}
       botLevels={botLevels}
       seatNotes={seatNotes}
       // The server says how long ago the turn began; count from there on this device's clock.

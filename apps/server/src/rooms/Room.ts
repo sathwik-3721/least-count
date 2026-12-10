@@ -20,6 +20,7 @@ import {
   appendLog,
   BOT_NAMES,
   cleanName,
+  DEAL_ANIMATION_MS,
   describeAction,
   logFor,
   NEXT_ROUND_SECONDS,
@@ -244,7 +245,8 @@ export class Room {
     this.botRng = seedRng(seed ^ 0x2545f491);
     this.log = appendLog([], [roundDealtEntry(this.game)]);
     this.status = 'playing';
-    this.turnStartedAt = this.deps.clock.now();
+    // The first turn starts once the deal animation has played.
+    this.turnStartedAt = this.deps.clock.now() + DEAL_ANIMATION_MS;
     this.changed();
   }
 
@@ -319,7 +321,8 @@ export class Room {
       seats: this.seats.map(seatView),
       game: this.game ? getPlayerView(this.game, playerId) : null,
       log: logFor(this.log, playerId),
-      turnElapsedMs: Math.max(0, this.deps.clock.now() - this.turnStartedAt),
+      // Negative while a deal is still animating: the client's clock starts when it ends.
+      turnElapsedMs: this.deps.clock.now() - this.turnStartedAt,
     };
   }
 
@@ -463,7 +466,11 @@ export class Room {
     const after = result.state;
     this.game = after;
     this.log = appendLog(this.log, describeAction(before, action, after));
-    if (turnKey(before) !== turnKey(after)) this.turnStartedAt = this.deps.clock.now();
+    if (turnKey(before) !== turnKey(after)) {
+      // A fresh deal: the first turn starts once the deal animation has played.
+      const grace = action.type === 'NEXT_ROUND' ? DEAL_ANIMATION_MS : 0;
+      this.turnStartedAt = this.deps.clock.now() + grace;
+    }
     this.changed();
     return null;
   }
@@ -504,11 +511,13 @@ export class Room {
           : step.action.type === 'REENTER'
             ? BOT_DELAY.REENTER
             : BOT_DELAY.default;
+      // After a deal, a bot waits for the animation too before it starts thinking.
+      const grace = game.phase === 'ROUND_END' ? 0 : Math.max(0, this.turnStartedAt - clock.now());
       this.gameTimer = clock.setTimeout(() => {
         this.gameTimer = null;
         this.botRng = step.rng;
         this.apply(step.action);
-      }, delay);
+      }, delay + grace);
       return;
     }
 

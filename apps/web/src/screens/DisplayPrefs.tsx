@@ -1,9 +1,15 @@
-import type { Prefs, TableTheme } from '../game/storage';
+import type { Prefs, TableOrientation, TableTheme } from '../game/storage';
 import { Panel, Segmented } from '../ui';
 
 const TABLE_OPTIONS: { value: TableTheme; label: string }[] = [
   { value: 'felt', label: 'Classic Felt' },
   { value: 'vip', label: 'VIP Lounge' },
+];
+
+const ORIENTATION_OPTIONS: { value: TableOrientation; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'portrait', label: 'Portrait' },
+  { value: 'landscape', label: 'Landscape' },
 ];
 
 export interface DisplayPrefsProps {
@@ -23,6 +29,12 @@ export function DisplayPrefs({ prefs, onPrefsChange, showReactions = false }: Di
         value={prefs.tableTheme}
         options={TABLE_OPTIONS}
         onChange={(tableTheme) => onPrefsChange({ ...prefs, tableTheme })}
+      />
+      <Segmented
+        label="Table orientation (phones)"
+        value={prefs.orientation}
+        options={ORIENTATION_OPTIONS}
+        onChange={(orientation) => onPrefsChange({ ...prefs, orientation })}
       />
       <Segmented
         label="Four-color deck (green clubs, blue diamonds)"

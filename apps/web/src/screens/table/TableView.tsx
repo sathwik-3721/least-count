@@ -1,9 +1,21 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { BotLevel, Card as CardData, PlayerId, PlayerView } from '@least-count/engine';
-import type { ClientAction, LogEntry, Reaction } from '@least-count/protocol';
+import type {
+  BotLevel,
+  Card as CardData,
+  PlayerId,
+  PlayerView,
+  PublicPlayer,
+} from '@least-count/engine';
+import {
+  DEAL_ANIMATION_MS,
+  type ClientAction,
+  type LogEntry,
+  type Reaction,
+} from '@least-count/protocol';
 import { REACTION_NAMES } from '../../game/reactions';
-import type { TableTheme } from '../../game/storage';
+import type { TableOrientation, TableTheme } from '../../game/storage';
+import { useOrientationLock } from '../../game/useOrientationLock';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
 import {
   dropLabel,
@@ -13,7 +25,17 @@ import {
   opponentsInSeatOrder,
   toggleSelection,
 } from '../../game/view';
-import { AlertIcon, Button, EASE_OUT, fractionLeft, Modal, Pill } from '../../ui';
+import {
+  AlertIcon,
+  Button,
+  CloseIcon,
+  EASE_OUT,
+  fractionLeft,
+  Modal,
+  Pill,
+  RotateIcon,
+} from '../../ui';
+import { DealAnimation } from './DealAnimation';
 import { Piles } from './Piles';
 import { PlayerArea } from './PlayerArea';
 import { ReactionBubble, ReactionTray } from './Reactions';
@@ -43,6 +65,8 @@ export interface TableViewProps {
   fourColor: boolean;
   /** The cloth: Classic Felt (default) or VIP Lounge. Cards and controls look the same on both. */
   tableTheme?: TableTheme | undefined;
+  /** "Your display": hold the table one way on phones, or follow the device (default). */
+  orientation?: TableOrientation | undefined;
   botLevels: Readonly<Record<PlayerId, BotLevel>>;
   /** Online only: seats whose player is offline, or played by a stand-in bot. */
   seatNotes?: Readonly<Record<PlayerId, 'offline' | 'standIn'>>;
@@ -95,9 +119,33 @@ export function TableView(props: TableViewProps) {
   const [revealedRound, setRevealedRound] = useState(resultRound);
   const finishReveal = useCallback(() => setRevealedRound(resultRound), [resultRound]);
   const dropZone = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const orientation = useOrientationLock(props.orientation ?? 'auto');
+  const [turnHintDismissed, setTurnHintDismissed] = useState(false);
+
+  // The last round whose deal animation has played. A round dealt just now (its first turn still
+  // lies ahead) gets the animation; joining or refreshing later in a round doesn't.
+  const [dealtRound, setDealtRound] = useState(() =>
+    props.turnStartedAt - Date.now() > DEAL_ANIMATION_MS / 2
+      ? view.roundNumber - 1
+      : view.roundNumber,
+  );
+  const finishDeal = useCallback(() => setDealtRound(view.roundNumber), [view.roundNumber]);
+  // A mid-round reshuffle (the closed pile grows) plays just the riffle.
+  const [pileSeen, setPileSeen] = useState({ round: view.roundNumber, closed: view.closedCount });
+  const [shuffles, setShuffles] = useState({ asked: 0, shown: 0 });
+  if (pileSeen.round !== view.roundNumber || pileSeen.closed !== view.closedCount) {
+    if (pileSeen.round === view.roundNumber && view.closedCount > pileSeen.closed) {
+      setShuffles((s) => ({ ...s, asked: s.asked + 1 }));
+    }
+    setPileSeen({ round: view.roundNumber, closed: view.closedCount });
+  }
+  const finishShuffle = useCallback(() => setShuffles((s) => ({ ...s, shown: s.asked })), []);
 
   const playing = view.phase === 'AWAITING_ACTION' || view.phase === 'AWAITING_DRAW';
-  const yourTurn = playing && view.currentPlayerId === view.you;
+  const dealing = playing && view.roundNumber > dealtRound;
+  const reshuffling = playing && !dealing && shuffles.asked > shuffles.shown;
+  const yourTurn = playing && !dealing && view.currentPlayerId === view.you;
   const canSelect = yourTurn && view.phase === 'AWAITING_ACTION';
   // Selection only means something on your turn, and only for cards still in hand.
   const liveSelected = canSelect
@@ -127,11 +175,16 @@ export function TableView(props: TableViewProps) {
   // rows of 3, so each seat keeps room for its name.
   const mobileColumns = Math.min(opponents.length, 4);
   const narrowColumns = opponents.length >= 5 ? 3 : mobileColumns;
-  const seat = (p: (typeof opponents)[number], className?: string) => (
+  // A phone held sideways: the first half of the table (from your left) goes up the left side,
+  // the rest comes down the right.
+  const leftSide = opponents.slice(0, Math.ceil(opponents.length / 2)).reverse();
+  const rightSide = opponents.slice(Math.ceil(opponents.length / 2));
+  const seat = (p: (typeof opponents)[number], className?: string, compact = false) => (
     <Seat
+      compact={compact}
       player={p}
       level={props.botLevels[p.id]}
-      isTurn={playing && view.currentPlayerId === p.id}
+      isTurn={playing && !dealing && view.currentPlayerId === p.id}
       isDealer={view.dealerId === p.id}
       secondsLeft={view.currentPlayerId === p.id ? turnSecondsLeft : null}
       timerFraction={view.currentPlayerId === p.id ? turnFraction : null}
@@ -159,9 +212,12 @@ export function TableView(props: TableViewProps) {
   );
 
   return (
-    <div className={`flex h-dvh overflow-hidden ${props.tableTheme === 'vip' ? 'felt-vip' : ''}`}>
+    <div
+      ref={root}
+      className={`flex h-dvh overflow-hidden px-safe ${props.tableTheme === 'vip' ? 'felt-vip' : ''}`}
+    >
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 px-3 pt-safe">
+        <header className="flex items-center justify-between gap-2 px-3 pt-safe landscape-short:pt-0 landscape-short:[&_button]:py-1.5">
           <Button variant="ghost" onClick={() => setLeaveOpen(true)}>
             Leave
           </Button>
@@ -179,12 +235,16 @@ export function TableView(props: TableViewProps) {
               onMutedChange={props.reactions.onMutedChange}
             />
           )}
-          <Button variant="ghost" className="md:hidden" onClick={() => setScoresOpen(true)}>
+          <Button
+            variant="ghost"
+            className="md:hidden landscape-short:inline-flex"
+            onClick={() => setScoresOpen(true)}
+          >
             Scores
           </Button>
           <Button
             variant="ghost"
-            className="max-md:hidden"
+            className="max-md:hidden landscape-short:hidden"
             aria-expanded={drawerOpen}
             onClick={() => setDrawerOpen((o) => !o)}
           >
@@ -194,6 +254,13 @@ export function TableView(props: TableViewProps) {
         <p className="truncate px-3 text-center text-xs text-text-muted sm:hidden">
           <LatestMove id={latest?.id} text={latestText} />
         </p>
+        {orientation.mismatch && !turnHintDismissed && (
+          <OrientationHint
+            landscape={props.orientation === 'landscape'}
+            onLock={orientation.canLock ? orientation.lock : undefined}
+            onDismiss={() => setTurnHintDismissed(true)}
+          />
+        )}
         {props.notice && (
           <div className="flex justify-center px-3 pt-1" role="status">
             <Pill tone="danger" icon={<AlertIcon />}>
@@ -202,9 +269,9 @@ export function TableView(props: TableViewProps) {
           </div>
         )}
 
-        <div className="relative flex min-h-0 flex-1 flex-col md:block">
+        <div className="relative flex min-h-0 flex-1 flex-col md:block landscape-short:flex landscape-short:flex-row">
           <div
-            className="mx-auto grid w-full grid-cols-[repeat(var(--cols),minmax(0,7.5rem))] justify-center gap-1.5 px-2 pt-3 max-[379px]:grid-cols-[repeat(var(--cols-narrow),minmax(0,7.5rem))] md:hidden"
+            className="mx-auto grid w-full grid-cols-[repeat(var(--cols),minmax(0,7.5rem))] justify-center gap-1.5 px-2 pt-3 max-[379px]:grid-cols-[repeat(var(--cols-narrow),minmax(0,7.5rem))] md:hidden landscape-short:hidden"
             style={{ '--cols': mobileColumns, '--cols-narrow': narrowColumns } as CSSProperties}
           >
             {opponents.map((p) => (
@@ -212,10 +279,12 @@ export function TableView(props: TableViewProps) {
             ))}
           </div>
 
-          <div className="felt felt-rail relative m-2 flex min-h-48 flex-1 items-center justify-center rounded-[2rem] md:absolute md:inset-x-12 md:top-36 md:bottom-8 md:m-0 md:rounded-[50%]">
+          <SideSeats players={leftSide} render={(p) => seat(p, 'w-full', true)} />
+          <div className="felt felt-rail relative m-2 flex min-h-48 flex-1 items-center justify-center rounded-[2rem] md:absolute md:inset-x-12 md:top-36 md:bottom-8 md:m-0 md:rounded-[50%] landscape-short:relative landscape-short:inset-auto landscape-short:m-1 landscape-short:min-h-0 landscape-short:rounded-[50%/40%]">
             <Piles
               view={view}
               fourColor={fourColor}
+              dealing={dealing}
               onDrawClosed={
                 yourTurn && view.phase === 'AWAITING_DRAW' && view.closedCount > 0
                   ? () => void act({ type: 'DRAW', source: 'closed' })
@@ -242,13 +311,14 @@ export function TableView(props: TableViewProps) {
             {opponents.map((p, i) => (
               <div
                 key={p.id}
-                className="absolute hidden md:block"
+                className="absolute hidden md:block landscape-short:hidden"
                 style={seatPosition(i, opponents.length)}
               >
                 {seat(p, 'w-32')}
               </div>
             ))}
           </div>
+          <SideSeats players={rightSide} render={(p) => seat(p, 'w-full', true)} />
         </div>
 
         {props.reactions && (
@@ -278,6 +348,7 @@ export function TableView(props: TableViewProps) {
           secondsLeft={yourTurn ? turnSecondsLeft : null}
           timerFraction={yourTurn ? turnFraction : null}
           drag={handDrag}
+          dealing={dealing}
           spectating={spectating}
           onSkipToEnd={props.skipToEnd}
           error={props.error}
@@ -286,7 +357,7 @@ export function TableView(props: TableViewProps) {
 
       {drawerOpen && (
         // The drawer owns the height; the Moves list inside it is what scrolls.
-        <aside className="hidden w-72 shrink-0 flex-col overflow-hidden border-l border-panel-border bg-panel p-4 md:flex">
+        <aside className="hidden w-72 shrink-0 flex-col overflow-hidden border-l border-panel-border bg-panel p-4 md:flex landscape-short:hidden">
           {/* The space opens at once (so the table doesn't reflow mid-animation); the contents
               slide in from the edge they live on. */}
           <motion.div
@@ -322,6 +393,25 @@ export function TableView(props: TableViewProps) {
         <p className="text-text-muted">{props.leaveWarning}</p>
       </Modal>
 
+      {dealing && (
+        <DealAnimation
+          key={`deal-${view.roundNumber}`}
+          view={view}
+          mode="deal"
+          rootRef={root}
+          onDone={finishDeal}
+        />
+      )}
+      {reshuffling && (
+        <DealAnimation
+          key={`shuffle-${shuffles.asked}`}
+          view={view}
+          mode="shuffle"
+          rootRef={root}
+          onDone={finishShuffle}
+        />
+      )}
+
       {(view.phase === 'ROUND_END' || (view.phase === 'MATCH_END' && !showFinal)) &&
         resultRound > revealedRound && (
           <ShowReveal view={view} fourColor={fourColor} onDone={finishReveal} />
@@ -339,6 +429,66 @@ export function TableView(props: TableViewProps) {
             onSeeResults={() => setShowFinal(true)}
           />
         )}
+    </div>
+  );
+}
+
+/**
+ * The player chose a way to hold the table, and the phone is held the other way. Where the
+ * browser can lock the screen, a button does it (it needs a tap); otherwise it just asks.
+ */
+function OrientationHint({
+  landscape,
+  onLock,
+  onDismiss,
+}: {
+  landscape: boolean;
+  onLock: (() => void) | undefined;
+  onDismiss: () => void;
+}) {
+  return (
+    <div role="status" className="flex justify-center px-3 pt-1">
+      <span className="flex items-center gap-2 rounded-full border border-panel-border bg-panel-raised py-0.5 pr-1 pl-3 text-xs font-semibold text-text">
+        <RotateIcon className={`text-base ${landscape ? '' : 'rotate-90'}`} />
+        {landscape
+          ? 'Turn your phone sideways for landscape'
+          : 'Turn your phone upright for portrait'}
+        {onLock && (
+          <button
+            type="button"
+            onClick={onLock}
+            className="cursor-pointer rounded-full bg-primary px-2 py-0.5 text-on-primary transition-transform duration-150 ease-out active:scale-[0.97]"
+          >
+            Turn it for me
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="grid size-7 cursor-pointer place-items-center rounded-full text-text-muted transition-transform duration-150 ease-out hover:text-text active:scale-[0.97]"
+        >
+          <CloseIcon />
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** Phones held sideways: a column of compact seats down one side of the felt. */
+function SideSeats({
+  players,
+  render,
+}: {
+  players: readonly PublicPlayer[];
+  render: (p: PublicPlayer) => ReactNode;
+}) {
+  if (players.length === 0) return null;
+  return (
+    <div className="hidden w-32 shrink-0 flex-col justify-center gap-1 overflow-y-auto py-1 landscape-short:flex">
+      {players.map((p) => (
+        <div key={p.id}>{render(p)}</div>
+      ))}
     </div>
   );
 }

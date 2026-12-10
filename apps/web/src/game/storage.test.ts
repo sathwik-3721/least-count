@@ -13,6 +13,7 @@ describe('parsePrefs', () => {
       fourColor: true,
       tableTheme: 'felt',
       muteReactions: false,
+      orientation: 'auto',
     });
   });
 
@@ -24,6 +25,12 @@ describe('parsePrefs', () => {
   it('keeps a valid table theme and drops anything else', () => {
     expect(parsePrefs({ tableTheme: 'vip' }).tableTheme).toBe('vip');
     expect(parsePrefs({ tableTheme: 'neon' }).tableTheme).toBe('felt');
+  });
+
+  it('keeps a valid table orientation and falls back to auto', () => {
+    expect(parsePrefs({ orientation: 'landscape' }).orientation).toBe('landscape');
+    expect(parsePrefs({ orientation: 'portrait' }).orientation).toBe('portrait');
+    expect(parsePrefs({ orientation: 'sideways' }).orientation).toBe('auto');
   });
 });
 

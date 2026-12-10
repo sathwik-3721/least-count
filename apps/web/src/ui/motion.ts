@@ -12,6 +12,10 @@ export const SPRING_UI = { type: 'spring', duration: 0.3, bounce: 0 } as const;
 /** A touch of bounce, for rare moments (deal, reveal, celebration). */
 export const SPRING_SOFT = { type: 'spring', duration: 0.5, bounce: 0.2 } as const;
 
+/** The deal animation: the riffle shuffle, then each card's flight from the deck to a seat. */
+export const SHUFFLE_MS = 500;
+export const DEAL_FLIGHT_MS = 450;
+
 /**
  * A small, stable angle for a card from its id, between -max and +max degrees. Discarded cards
  * land a little crooked, like a real pile, and keep the same angle on every render.

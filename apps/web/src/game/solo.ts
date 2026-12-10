@@ -23,6 +23,7 @@ import {
 import {
   appendLog,
   BOT_NAMES,
+  DEAL_ANIMATION_MS,
   describeAction,
   roundDealtEntry,
   type LogEntry,
@@ -47,6 +48,8 @@ export interface SoloGame {
   /**
    * When the current turn (or the round-end pause) began, in ms. Drives the turn timer and the
    * next-round countdown. Dropping doesn't restart it: the timer covers the whole turn.
+   * After a deal it lies `DEAL_ANIMATION_MS` in the future, so the first turn waits for the
+   * deal animation.
    */
   readonly turnStartedAt: number;
 }
@@ -67,7 +70,7 @@ export function startSoloGame(setup: SoloSetup, seed: number, now: number): Solo
     bots,
     botRng: seedRng(seed ^ 0x2545f491),
     log: appendLog([], [roundDealtEntry(state)]),
-    turnStartedAt: now,
+    turnStartedAt: now + DEAL_ANIMATION_MS,
   };
 }
 
@@ -85,7 +88,12 @@ export function applySoloAction(game: SoloGame, action: Action, now: number): So
       ...game,
       state: after,
       log: appendLog(game.log, describeAction(before, action, after)),
-      turnStartedAt: turnKey(before) === turnKey(after) ? game.turnStartedAt : now,
+      turnStartedAt:
+        turnKey(before) === turnKey(after)
+          ? game.turnStartedAt
+          : action.type === 'NEXT_ROUND'
+            ? now + DEAL_ANIMATION_MS
+            : now,
     },
   };
 }
@@ -164,11 +172,16 @@ export function finishMatchInstantly(game: SoloGame, now: number): SoloGame {
   return current;
 }
 
-/** How long a bot "thinks" before this action, in ms. */
-export function botDelay(game: SoloGame, action: Action): number {
+/**
+ * How long a bot waits before this action, in ms: its "thinking" time, plus whatever is left of
+ * the deal animation when it opens a round.
+ */
+export function botDelay(game: SoloGame, action: Action, now: number): number {
   const humanOut = getPlayer(game.state, HUMAN_ID).status === 'eliminated';
   const base = action.type === 'DRAW' ? 650 : action.type === 'REENTER' ? 500 : 1000;
-  return humanOut ? Math.round(base * 0.4) : base;
+  const thinking = humanOut ? Math.round(base * 0.4) : base;
+  const grace = game.state.phase === 'ROUND_END' ? 0 : Math.max(0, game.turnStartedAt - now);
+  return thinking + grace;
 }
 
 export function isHumanOut(game: SoloGame): boolean {

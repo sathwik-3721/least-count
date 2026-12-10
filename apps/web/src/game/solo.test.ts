@@ -6,9 +6,10 @@ import {
   seedRng,
   type RuleConfig,
 } from '@least-count/engine';
-import { formatLogEntry } from '@least-count/protocol';
+import { DEAL_ANIMATION_MS, formatLogEntry } from '@least-count/protocol';
 import {
   applySoloAction,
+  botDelay,
   finishMatchInstantly,
   HUMAN_ID,
   isHumanOut,
@@ -80,7 +81,8 @@ describe('turn flow', () => {
     );
     if (!drop.ok) throw new Error(drop.error.message);
     game = drop.game;
-    expect(game.turnStartedAt).toBe(0); // same turn: the timer keeps running
+    // Same turn: the timer keeps running (it starts once the deal animation has played).
+    expect(game.turnStartedAt).toBe(DEAL_ANIMATION_MS);
 
     const draw = applySoloAction(game, { type: 'DRAW', playerId: HUMAN_ID, source: 'closed' }, 20);
     if (!draw.ok) throw new Error(draw.error.message);
@@ -91,6 +93,38 @@ describe('turn flow', () => {
     expect(nextBotStep(game)?.playerId).toBe('bot1');
     game = settleBots(game, 30);
     expect(['bot1', 'bot2', 'bot3']).not.toContain(game.state.currentPlayerId);
+  });
+
+  it('starts the first turn of each round after the deal animation', () => {
+    const game = startSoloGame(setup(), 3, 1_000);
+    expect(game.turnStartedAt).toBe(1_000 + DEAL_ANIMATION_MS);
+
+    // Play to the end of the round, then deal again.
+    let current = game;
+    for (let i = 0; i < 5_000 && current.state.phase !== 'ROUND_END'; i++) {
+      current = settleBots(current, 0);
+      if (current.state.phase === 'ROUND_END') break;
+      // The human just lets the clock run out; the bots end the round in time.
+      const timeout = applySoloAction(current, { type: 'TIMEOUT', playerId: HUMAN_ID }, 0);
+      if (!timeout.ok) throw new Error(timeout.error.message);
+      current = timeout.game;
+    }
+    expect(current.state.phase).toBe('ROUND_END');
+    const next = startNextRound(current, 50_000);
+    expect(next.state.round.turnNumber).toBe(1);
+    expect(next.turnStartedAt).toBe(50_000 + DEAL_ANIMATION_MS);
+  });
+
+  it('makes a bot opening a round wait for the deal, then think as usual', () => {
+    const game = startSoloGame({ ...setup(), bots: ['easy'] }, 5, 0);
+    const opened = applySoloAction(game, { type: 'TIMEOUT', playerId: HUMAN_ID }, 0);
+    if (!opened.ok) throw new Error(opened.error.message);
+    // The bot's turn has begun normally, so it only thinks.
+    const step = nextBotStep(opened.game)!;
+    expect(botDelay(opened.game, step.action, 0)).toBe(1000);
+    // A turn whose start still lies in the future waits that much longer.
+    const early = { ...opened.game, turnStartedAt: 600 };
+    expect(botDelay(early, step.action, 0)).toBe(1600);
   });
 
   it('reports rejected moves instead of throwing', () => {

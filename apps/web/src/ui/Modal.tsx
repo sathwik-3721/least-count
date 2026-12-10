@@ -40,7 +40,7 @@ export function Modal({ open, title, onClose, actions, children }: ModalProps) {
       }}
       className="modal m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-panel-border bg-panel p-0 text-text shadow-2xl"
     >
-      <div className="flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-4 p-5 landscape-short:gap-3 landscape-short:p-4">
         <header className="flex items-start justify-between gap-4">
           <h2 id={titleId} className="text-2xl">
             {title}

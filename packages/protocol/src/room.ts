@@ -12,6 +12,11 @@ export const MAX_NAME_LENGTH = 20;
 export const SEAT_HOLD_SECONDS = 60;
 /** Seconds between a Show and the next deal, unless someone starts it early. */
 export const NEXT_ROUND_SECONDS = 12;
+/**
+ * How long the shuffle-and-deal animation plays after each deal. The first turn of a round starts
+ * this long after the deal (in rooms and in solo play), so nobody moves while cards are in flight.
+ */
+export const DEAL_ANIMATION_MS = 1_600;
 /** Bot seat names, used in order. */
 export const BOT_NAMES = ['Ravi', 'Lakshmi', 'Srinu', 'Padma', 'Venkat', 'Anjali', 'Kiran'];
 

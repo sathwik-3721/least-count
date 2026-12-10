@@ -19,12 +19,18 @@ const SOLO_MATCH_KEY = 'lc.soloMatch.v1';
 export type TableTheme = 'felt' | 'vip';
 export const TABLE_THEMES: readonly TableTheme[] = ['felt', 'vip'];
 
+/** How the table should be held: whichever way the device is (auto), or always one way. */
+export type TableOrientation = 'auto' | 'portrait' | 'landscape';
+export const TABLE_ORIENTATIONS: readonly TableOrientation[] = ['auto', 'portrait', 'landscape'];
+
 export interface Prefs {
   readonly fourColor: boolean;
   /** Classic Felt (green cloth) or VIP Lounge (charcoal cloth, gold rail). */
   readonly tableTheme: TableTheme;
   /** Online: hide other players' emoji reactions (your own still show). */
   readonly muteReactions: boolean;
+  /** Locks the screen this way at the table where the browser allows it, or asks to turn. */
+  readonly orientation: TableOrientation;
 }
 
 export const DEFAULT_SETUP: SoloSetup = {
@@ -33,7 +39,12 @@ export const DEFAULT_SETUP: SoloSetup = {
   config: DEFAULT_RULES,
 };
 
-export const DEFAULT_PREFS: Prefs = { fourColor: false, tableTheme: 'felt', muteReactions: false };
+export const DEFAULT_PREFS: Prefs = {
+  fourColor: false,
+  tableTheme: 'felt',
+  muteReactions: false,
+  orientation: 'auto',
+};
 
 type Store = 'local' | 'session';
 
@@ -90,6 +101,9 @@ export function parsePrefs(data: unknown): Prefs {
       ? (d.tableTheme as TableTheme)
       : DEFAULT_PREFS.tableTheme,
     muteReactions: d.muteReactions === true,
+    orientation: TABLE_ORIENTATIONS.includes(d.orientation as TableOrientation)
+      ? (d.orientation as TableOrientation)
+      : DEFAULT_PREFS.orientation,
   };
 }
 

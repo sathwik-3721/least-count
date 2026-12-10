@@ -10,6 +10,7 @@ import {
   startSoloGame,
   type SoloGame,
 } from '../../game/solo';
+import { DEFAULT_PREFS } from '../../game/storage';
 import { opponentsInSeatOrder, sortHand } from '../../game/view';
 import { MatchEnd } from '../MatchEnd';
 import { Piles } from './Piles';
@@ -130,7 +131,7 @@ describe('table rendering', () => {
     const html = renderToStaticMarkup(
       <SoloSetup
         initial={{ name: '', bots: ['easy', 'hard'], config: DEFAULT_RULES }}
-        prefs={{ fourColor: false, tableTheme: 'vip', muteReactions: false }}
+        prefs={{ ...DEFAULT_PREFS, tableTheme: 'vip', orientation: 'landscape' }}
         onPrefsChange={noop}
         onStart={noop}
         onBack={noop}
