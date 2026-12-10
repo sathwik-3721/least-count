@@ -101,3 +101,20 @@ export function logText(view: PlayerView, entry: LogEntry): string {
 export function isOut(view: PlayerView): boolean {
   return playerById(view, view.you)?.status === 'eliminated' && !view.canReenter;
 }
+
+/**
+ * The order cards leave the deck in a deal: one at a time round the table from the dealer's left,
+ * `cardsPerPlayer` times, skipping anyone who is out. For the deal animation.
+ */
+export function dealOrder(view: PlayerView): PlayerId[] {
+  const n = view.players.length;
+  const dealer = view.players.findIndex((p) => p.id === view.dealerId);
+  const inPlay: PlayerId[] = [];
+  for (let i = 1; i <= n; i++) {
+    const p = view.players[(dealer + i) % n];
+    if (p && p.status !== 'eliminated') inPlay.push(p.id);
+  }
+  const order: PlayerId[] = [];
+  for (let round = 0; round < view.config.cardsPerPlayer; round++) order.push(...inPlay);
+  return order;
+}

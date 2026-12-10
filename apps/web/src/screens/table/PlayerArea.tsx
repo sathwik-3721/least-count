@@ -16,6 +16,7 @@ import {
   Card,
   cardAccessibleName,
   CheckIcon,
+  EASE_OUT,
   HoldButton,
   SPRING_UI,
   TimerRing,
@@ -46,6 +47,8 @@ export interface PlayerAreaProps {
   onSkipToEnd?: (() => void) | undefined;
   error: string | null;
   drag?: HandDragHandlers | undefined;
+  /** The deal animation is playing: the hand stays empty, then its cards turn face-up. */
+  dealing?: boolean;
 }
 
 /**
@@ -70,8 +73,9 @@ export function PlayerArea({
   onSkipToEnd,
   error,
   drag,
+  dealing = false,
 }: PlayerAreaProps) {
-  const yourTurn = view.currentPlayerId === view.you;
+  const yourTurn = !dealing && view.currentPlayerId === view.you;
   const canSelect = yourTurn && view.phase === 'AWAITING_ACTION';
   const hand = sortHand(view.hand);
   const selectedIds = new Set(selected.map((c) => c.id));
@@ -85,23 +89,36 @@ export function PlayerArea({
   const fan = fanFor(hand.length);
 
   return (
-    <section aria-label="Your hand" className="flex flex-col items-center gap-3 px-2 pb-safe">
+    // Sideways on a phone it's one row: hand total, the hand, then the buttons.
+    <section
+      aria-label="Your hand"
+      className="flex flex-col items-center gap-3 px-2 pb-safe landscape-short:grid landscape-short:grid-cols-[auto_minmax(0,1fr)_auto] landscape-short:gap-x-4 landscape-short:gap-y-0 landscape-short:pb-1"
+    >
       <StatusLine
         view={view}
+        dealing={dealing}
         spectating={spectating}
         secondsLeft={secondsLeft}
         timerFraction={timerFraction}
       />
 
       {spectating ? (
-        onSkipToEnd && <Button onClick={onSkipToEnd}>Skip to the result</Button>
+        onSkipToEnd && (
+          <Button
+            onClick={onSkipToEnd}
+            className="landscape-short:col-span-3 landscape-short:justify-self-center"
+          >
+            Skip to the result
+          </Button>
+        )
       ) : (
         <div
           key={view.roundNumber}
-          className="flex min-h-28 items-end justify-center pt-6 sm:min-h-36"
+          data-deal-target={view.you}
+          className="flex min-h-28 items-end justify-center pt-6 [perspective:800px] sm:min-h-36 landscape-short:order-2 landscape-short:min-h-20 landscape-short:pt-2"
           style={{ '--overlap': hand.length > 6 ? '1.6rem' : '1rem' } as CSSProperties}
         >
-          {hand.map((card, i) => {
+          {(dealing ? [] : hand).map((card, i) => {
             const isSelected = selectedIds.has(card.id);
             const hint = hints.has(card.id);
             const wild = isWildIn(view, card);
@@ -135,15 +152,17 @@ export function PlayerArea({
                 onDragEnd={(event, info) => {
                   drag?.end(pointOf(event), info.offset.y, info.velocity.y);
                 }}
-                initial={{ opacity: 0, y: 60 }}
-                animate={{ opacity: 1, y: 0 }}
+                // Dealt cards land face-down, then turn up one after another. A card drawn from
+                // the closed pile turns up too; one taken from the open pile flies in (layoutId).
+                initial={{ opacity: 0, rotateY: 90 }}
+                animate={{ opacity: 1, rotateY: 0 }}
                 // The stagger only applies to the deal; layout moves (to the pile) start at once.
                 transition={{
                   type: 'spring',
                   stiffness: 380,
                   damping: 30,
-                  opacity: { delay: i * 0.04 },
-                  y: { type: 'spring', stiffness: 380, damping: 30, delay: i * 0.04 },
+                  opacity: { duration: 0.12, delay: i * 0.04 },
+                  rotateY: { duration: 0.28, ease: EASE_OUT, delay: i * 0.04 },
                 }}
                 style={{ zIndex: isSelected ? 20 + i : i }}
                 className="relative -ml-(--overlap) rounded-lg first:ml-0 enabled:cursor-grab disabled:cursor-default"
@@ -175,7 +194,7 @@ export function PlayerArea({
                   <Card
                     card={card}
                     size="fluid"
-                    className="w-16 sm:w-20 md:w-24"
+                    className="w-16 sm:w-20 md:w-24 landscape-short:w-12"
                     selected={isSelected}
                     lift={false}
                     wild={wild}
@@ -189,15 +208,16 @@ export function PlayerArea({
       )}
 
       {!spectating && (
-        <div className="flex w-full max-w-md items-center justify-between gap-3">
-          <div className="numeric flex shrink-0 flex-col leading-tight whitespace-nowrap">
+        <div className="flex w-full max-w-md items-center justify-between gap-3 landscape-short:contents">
+          <div className="numeric flex shrink-0 flex-col leading-tight whitespace-nowrap landscape-short:order-1">
             <span className="text-xs text-text-muted">Your hand</span>
-            <AnimatedNumber value={view.handTotal} className="text-2xl font-bold" />
+            {/* Counts up from 0 once your cards are dealt. */}
+            <AnimatedNumber value={dealing ? 0 : view.handTotal} className="text-2xl font-bold" />
             <span className="text-xs text-text-muted">
               Show at {limit === 'any' ? 'any total' : `≤ ${limit}`}
             </span>
           </div>
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 landscape-short:order-3">
             <Button
               disabled={!canSelect || selected.length === 0}
               onClick={onDrop}
@@ -233,7 +253,7 @@ export function PlayerArea({
             animate={{ opacity: 1, scale: 1, x: [0, -5, 5, -3, 3, 0] }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, x: { duration: 0.3 } }}
-            className="numeric inline-flex items-center gap-1 rounded-full border border-danger bg-danger px-2.5 py-0.5 text-sm font-semibold text-on-danger"
+            className="numeric inline-flex items-center gap-1 rounded-full border border-danger bg-danger px-2.5 py-0.5 text-sm font-semibold text-on-danger landscape-short:order-4 landscape-short:col-span-3 landscape-short:justify-self-center"
           >
             <AlertIcon />
             {error}
@@ -288,19 +308,22 @@ function ShowButton({
 
 function StatusLine({
   view,
+  dealing,
   spectating,
   secondsLeft,
   timerFraction,
 }: {
   view: PlayerView;
+  dealing: boolean;
   spectating: boolean;
   secondsLeft: number | null;
   timerFraction: number | null;
 }) {
   const current = playerById(view, view.currentPlayerId);
-  const yourTurn = current?.id === view.you;
+  const yourTurn = !dealing && current?.id === view.you;
   let text: string;
-  if (spectating) text = "You're out. The bots play on.";
+  if (dealing) text = 'Dealing…';
+  else if (spectating) text = "You're out. The bots play on.";
   else if (!yourTurn) text = current ? `${current.name} is playing…` : '';
   else if (view.phase === 'AWAITING_DRAW') {
     const from = playerById(view, view.openPile.at(-2)?.playerId ?? null)?.name;
@@ -315,7 +338,7 @@ function StatusLine({
   return (
     <p
       aria-live="polite"
-      className={`flex min-h-7 items-center gap-2 text-center text-sm transition-colors duration-200 ${yourTurn ? 'font-semibold text-primary' : 'text-text'}`}
+      className={`flex min-h-7 items-center gap-2 text-center text-sm transition-colors duration-200 landscape-short:col-span-3 landscape-short:min-h-6 landscape-short:justify-self-center ${yourTurn ? 'font-semibold text-primary' : 'text-text'}`}
     >
       {yourTurn && secondsLeft !== null && (
         <motion.span

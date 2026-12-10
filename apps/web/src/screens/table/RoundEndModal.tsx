@@ -110,7 +110,8 @@ export function RoundEndModal({
           <StarIcon className="inline" /> Open Joker {cardLabel(result.openJoker)}
         </span>
       </p>
-      <ul className="flex max-h-[50dvh] flex-col gap-2 overflow-y-auto">
+      {/* Sideways on a phone the dialog itself scrolls, rather than a short list inside it. */}
+      <ul className="flex max-h-[50dvh] flex-col gap-2 overflow-y-auto landscape-short:max-h-none">
         {result.players.map((p) => {
           const player = playerById(view, p.playerId);
           const isCaller = p.playerId === result.callerId;

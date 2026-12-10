@@ -7,7 +7,7 @@ import {
   type PlayerView,
 } from '@least-count/engine';
 import { HUMAN_ID, startSoloGame } from './solo';
-import { dropLabel, sameRankIds, showNeedsHold } from './view';
+import { dealOrder, dropLabel, sameRankIds, showNeedsHold } from './view';
 
 const deck = buildDeck(1);
 const card = (id: string): Card => deck.find((c) => c.id === `0-${id}`)!;
@@ -65,5 +65,29 @@ describe('showNeedsHold', () => {
     expect(withLimit('any', 11)).toBe(true);
     expect(withLimit('any', 10)).toBe(false);
     expect(withLimit(10, 30)).toBe(false);
+  });
+});
+
+describe('dealOrder', () => {
+  it("deals one card at a time from the dealer's left, skipping players who are out", () => {
+    const base = viewWith({});
+    const players = ['you', 'bot1', 'bot2', 'bot3'].map((id, i) => ({
+      ...base.players[0]!,
+      id,
+      status: i === 2 ? ('eliminated' as const) : ('active' as const),
+    }));
+    const view = {
+      ...base,
+      players,
+      dealerId: 'bot3',
+      config: { ...base.config, cardsPerPlayer: 5 as const },
+    };
+    expect(dealOrder(view)).toEqual([
+      ...['you', 'bot1', 'bot3'],
+      ...['you', 'bot1', 'bot3'],
+      ...['you', 'bot1', 'bot3'],
+      ...['you', 'bot1', 'bot3'],
+      ...['you', 'bot1', 'bot3'],
+    ]);
   });
 });

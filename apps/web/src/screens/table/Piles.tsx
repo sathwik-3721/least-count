@@ -2,7 +2,7 @@ import { useRef, type Ref } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { rankLabel, type Card as CardData, type PlayerView } from '@least-count/engine';
 import { isWildIn, playerById } from '../../game/view';
-import { Card, cardAccessibleName, CheckIcon, Pill, StarIcon, tilt } from '../../ui';
+import { Card, cardAccessibleName, CheckIcon, EASE_OUT, Pill, StarIcon, tilt } from '../../ui';
 import { isDrawGesture } from './useHandDrag';
 
 export interface PilesProps {
@@ -15,9 +15,11 @@ export interface PilesProps {
   dropZoneRef?: Ref<HTMLDivElement> | undefined;
   /** While cards are dragged from the hand: what releasing them would do. */
   dropHint?: { text: string; matching: boolean; over: boolean } | null | undefined;
+  /** The deal animation is playing: the Open Joker stays face-down until it ends. */
+  dealing?: boolean;
 }
 
-const CARD_W = 'w-12 min-[380px]:w-14 sm:w-18 md:w-20';
+const CARD_W = 'w-12 min-[380px]:w-14 sm:w-18 md:w-20 landscape-short:w-12';
 /** How many buried cards peek out from under the open pile. */
 const BURIED_SHOWN = 3;
 
@@ -29,6 +31,7 @@ export function Piles({
   onTakeOpen,
   dropZoneRef,
   dropHint,
+  dealing = false,
 }: PilesProps) {
   const pile = view.openPile;
   const top = pile.at(-1);
@@ -42,19 +45,32 @@ export function Piles({
   return (
     <div className="flex items-start justify-center gap-4 min-[380px]:gap-6 sm:gap-10">
       {/* Closed pile over the sideways Open Joker */}
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-2 landscape-short:gap-1">
         <div className="relative">
-          <div className="absolute top-1/2 -left-6 -translate-y-1/2 sm:-left-8">
-            <Card
-              card={view.openJoker}
-              wild
-              fourColor={fourColor}
-              size="fluid"
-              className={`${CARD_W} rotate-90`}
-            />
+          <div className="absolute top-1/2 -left-6 -translate-y-1/2 [perspective:600px] sm:-left-8">
+            {dealing ? (
+              <Card faceDown size="fluid" className={`${CARD_W} rotate-90`} />
+            ) : (
+              // Turned up once the deal is done.
+              <motion.div
+                key={view.openJoker.id}
+                initial={{ rotateX: 90 }}
+                animate={{ rotateX: 0 }}
+                transition={{ duration: 0.3, ease: EASE_OUT }}
+              >
+                <Card
+                  card={view.openJoker}
+                  wild
+                  fourColor={fourColor}
+                  size="fluid"
+                  className={`${CARD_W} rotate-90`}
+                />
+              </motion.div>
+            )}
           </div>
           <motion.button
             type="button"
+            data-deal-origin
             disabled={!onDrawClosed}
             onPointerDown={() => (dragged.current = false)}
             onClick={() => {
@@ -106,7 +122,7 @@ export function Piles({
       </div>
 
       {/* Open pile: the last two drops side by side, over a few buried cards */}
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-2 landscape-short:gap-1">
         <div ref={dropZoneRef} aria-label="Open pile" className="relative flex items-end gap-3">
           {buried.length > 0 && (
             <div aria-hidden className="absolute inset-0 -z-0 flex items-end justify-center">

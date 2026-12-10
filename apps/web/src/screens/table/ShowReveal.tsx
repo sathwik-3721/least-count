@@ -55,20 +55,20 @@ export function ShowReveal({ view, fourColor, onDone }: ShowRevealProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-40 flex cursor-pointer flex-col items-center justify-center gap-4 bg-black/60 px-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex cursor-pointer flex-col items-center justify-center gap-4 bg-black/60 px-4 backdrop-blur-[2px] landscape-short:gap-2"
     >
       <motion.h2
         initial={{ opacity: 0, scale: 0.9, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={SPRING_SOFT}
-        className="text-center text-4xl sm:text-5xl"
+        className="text-center text-4xl sm:text-5xl landscape-short:text-2xl"
       >
         {result.callerId === view.you
           ? 'You called Show!'
           : `${nameOf(result.callerId)} called Show!`}
       </motion.h2>
 
-      <ul className="flex max-h-[60dvh] w-full max-w-lg flex-col gap-2 overflow-hidden">
+      <ul className="flex max-h-[60dvh] w-full max-w-lg flex-col gap-2 overflow-hidden landscape-short:grid landscape-short:max-h-[62dvh] landscape-short:max-w-3xl landscape-short:grid-cols-2 landscape-short:gap-1.5">
         {rows.map((p, i) => {
           const isCaller = p.playerId === result.callerId;
           const delay = isCaller ? 0.15 : 0.4 + (i - 1) * 0.07;
@@ -122,7 +122,7 @@ export function ShowReveal({ view, fourColor, onDone }: ShowRevealProps) {
         initial={{ opacity: 0, scale: 1.6, rotate: -8 }}
         animate={{ opacity: 1, scale: 1, rotate: -4 }}
         transition={{ delay: 0.85, type: 'spring', duration: 0.4, bounce: 0.3 }}
-        className={`flex items-center gap-2 rounded-xl border-4 px-4 py-1 font-display text-3xl font-extrabold tracking-wide uppercase ${
+        className={`flex items-center gap-2 rounded-xl border-4 px-4 py-1 font-display text-3xl font-extrabold tracking-wide uppercase landscape-short:text-xl ${
           good ? 'border-valid text-valid' : 'border-danger text-danger'
         }`}
       >

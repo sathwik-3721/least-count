@@ -12,6 +12,38 @@ export const MAX_NAME_LENGTH = 20;
 export const SEAT_HOLD_SECONDS = 60;
 /** Seconds between a Show and the next deal, unless someone starts it early. */
 export const NEXT_ROUND_SECONDS = 12;
+/**
+ * The shuffle-and-deal animation after each deal: a riffle, then one card at a time round the
+ * table (player 1, player 2, … then round again), each card flying for `DEAL_FLIGHT_MS`.
+ * The first turn of a round starts once it's over (in rooms and in solo play), so nobody moves
+ * while cards are in flight. See `dealAnimationMs`.
+ */
+export const DEAL_SHUFFLE_MS = 600;
+export const DEAL_FLIGHT_MS = 550;
+/** The gap between one card leaving the deck and the next. */
+export const DEAL_STAGGER_MS = 110;
+/** With many players the gap shrinks, so a deal never spreads over more than this. */
+const DEAL_MAX_SPREAD_MS = 3_500;
+
+/** How many cards a deal hands out: `cardsPerPlayer` to everyone still in the match. */
+export function cardsDealt(game: {
+  readonly players: readonly { readonly status: string }[];
+  readonly config: { readonly cardsPerPlayer: number };
+}): number {
+  return game.players.filter((p) => p.status !== 'eliminated').length * game.config.cardsPerPlayer;
+}
+
+/** The gap between cards in a deal of `cards` cards. */
+export function dealStaggerMs(cards: number): number {
+  return cards <= 1 ? 0 : Math.min(DEAL_STAGGER_MS, DEAL_MAX_SPREAD_MS / (cards - 1));
+}
+
+/** How long the whole shuffle-and-deal takes for `cards` cards, with a short pause at the end. */
+export function dealAnimationMs(cards: number): number {
+  return Math.round(
+    DEAL_SHUFFLE_MS + Math.max(0, cards - 1) * dealStaggerMs(cards) + DEAL_FLIGHT_MS + 150,
+  );
+}
 /** Bot seat names, used in order. */
 export const BOT_NAMES = ['Ravi', 'Lakshmi', 'Srinu', 'Padma', 'Venkat', 'Anjali', 'Kiran'];
 

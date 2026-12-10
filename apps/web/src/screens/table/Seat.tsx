@@ -29,6 +29,8 @@ export interface SeatProps {
   className?: string;
   /** Online only: an emoji reaction popping over the seat. */
   reaction?: ShownReaction | undefined;
+  /** One short row (avatar, name, cards, score), for the side columns of a phone held sideways. */
+  compact?: boolean;
 }
 
 const LEVEL_SHORT: Record<BotLevel, string> = { easy: 'Easy', medium: 'Med', hard: 'Hard' };
@@ -47,13 +49,80 @@ export function Seat({
   timerFraction = null,
   className = 'w-[6.5rem] sm:w-32',
   reaction,
+  compact = false,
 }: SeatProps) {
   const out = player.status === 'eliminated';
   const danger = !out && player.score >= eliminationScore * 0.8;
+  const label = `${player.name}${isTurn ? ', playing now' : ''}${out ? ', out' : ''}${note === 'offline' ? ', offline' : note === 'standIn' ? ', a bot is playing for them' : ''}: ${player.cardCount} cards, ${player.score} points`;
+
+  if (compact) {
+    return (
+      <div
+        data-deal-target={player.id}
+        aria-label={label}
+        className={`relative flex items-center gap-1.5 rounded-xl border bg-panel/90 px-1.5 py-1 transition-[box-shadow,border-color,opacity] duration-200 ease-out ${className} ${
+          isTurn ? 'border-primary shadow-glow-primary' : 'border-panel-border'
+        } ${out ? 'opacity-55' : ''}`}
+      >
+        <span aria-hidden className="relative grid size-6 shrink-0 place-items-center">
+          <span
+            className={`grid size-6 place-items-center rounded-full font-display text-xs font-extrabold ${
+              isTurn ? 'bg-primary text-on-primary' : 'bg-panel-raised text-text'
+            }`}
+          >
+            {player.name[0]?.toUpperCase()}
+          </span>
+          {isTurn && timerFraction !== null && (
+            <TimerRing
+              fraction={timerFraction}
+              urgent={secondsLeft !== null && secondsLeft <= 5}
+              className="absolute -inset-1 size-8"
+            />
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="flex items-center gap-1 text-xs font-semibold">
+            <span className="truncate">{player.name}</span>
+            {isDealer && (
+              <span title="Dealer" className="shrink-0 text-[9px] font-bold text-text-muted">
+                (D)
+              </span>
+            )}
+          </span>
+          <span className="numeric flex items-center gap-1 text-[11px] text-text-muted">
+            {out ? (
+              <span className="flex items-center gap-0.5 font-bold text-danger">
+                <AlertIcon /> Out
+              </span>
+            ) : note ? (
+              <span
+                className={`flex items-center gap-0.5 font-semibold ${note === 'offline' ? 'text-danger' : ''}`}
+              >
+                {note === 'offline' ? <AlertIcon /> : <BotIcon />}
+                {note === 'offline' ? 'Offline' : 'Bot'}
+              </span>
+            ) : isTurn ? (
+              <ThinkingDots className="text-primary" />
+            ) : (
+              <span>×{player.cardCount}</span>
+            )}
+            <span
+              className={`ml-auto ${danger ? 'font-bold text-danger' : 'font-semibold text-text'}`}
+            >
+              {danger && <AlertIcon className="mr-0.5 inline" />}
+              <AnimatedNumber value={player.score} />
+            </span>
+          </span>
+        </span>
+        <ReactionBubble reaction={reaction} className="-top-4" />
+      </div>
+    );
+  }
 
   return (
     <div
-      aria-label={`${player.name}${isTurn ? ', playing now' : ''}${out ? ', out' : ''}${note === 'offline' ? ', offline' : note === 'standIn' ? ', a bot is playing for them' : ''}: ${player.cardCount} cards, ${player.score} points`}
+      data-deal-target={player.id}
+      aria-label={label}
       className={`relative flex flex-col items-center gap-1 rounded-2xl border bg-panel/90 px-2 py-2 transition-[box-shadow,border-color,scale,opacity] duration-200 ease-out ${className} ${
         isTurn ? 'scale-[1.04] border-primary shadow-glow-primary' : 'border-panel-border'
       } ${out ? 'opacity-55' : ''}`}

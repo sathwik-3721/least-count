@@ -28,6 +28,7 @@ export function Table({ setup, restored, prefs, onLeave, onChangeSetup }: TableP
       log={game.log}
       fourColor={prefs.fourColor}
       tableTheme={prefs.tableTheme}
+      orientation={prefs.orientation}
       botLevels={game.bots}
       turnStartedAt={solo.turnStartedAt}
       countdownRunning={solo.countdownRunning}

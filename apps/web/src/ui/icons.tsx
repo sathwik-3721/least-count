@@ -94,3 +94,14 @@ export function SmileIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** A phone with a turn arrow: "turn your phone". */
+export function RotateIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="7" y="3" width="10" height="16" rx="2" />
+      <path d="M11 16h2" />
+      <path d="M3 13a9 9 0 0 0 5 7.5M3 13l-1.5 2.5M3 13l2.6 1.3" />
+    </Icon>
+  );
+}
