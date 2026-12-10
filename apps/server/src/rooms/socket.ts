@@ -10,6 +10,7 @@ import {
   parseLevel,
   parseName,
   parsePlayerId,
+  parseReaction,
   parseToken,
   parseUpdate,
 } from './validate';
@@ -51,6 +52,12 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
         if (socket) {
           socket.data = {};
           socket.emit('room:removed', { reason });
+        }
+      },
+      onReaction: (room, playerId, emoji) => {
+        // Only the sockets seated in this room: a reaction never leaves its table.
+        for (const id of room.connectedHumans()) {
+          sockets.get(key(room.code, id))?.emit('room:reaction', { playerId, emoji });
         }
       },
       onClose: (room) => {
@@ -235,6 +242,14 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
       handle((payload: unknown) => {
         const { room, playerId } = seated();
         room.act(playerId, parseAction(payload));
+      }),
+    );
+
+    socket.on(
+      'room:react',
+      handle((payload: unknown) => {
+        const { room, playerId } = seated();
+        room.react(playerId, parseReaction((payload as Record<string, unknown> | null)?.emoji));
       }),
     );
 

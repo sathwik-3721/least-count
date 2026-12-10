@@ -31,8 +31,13 @@ afterEach(async () => {
 async function client() {
   const socket: Client = connect(url, { transports: ['websocket'], forceNew: true });
   clients.push(socket);
-  const state: { room: RoomView | null; removed: string | null } = { room: null, removed: null };
+  const state: {
+    room: RoomView | null;
+    removed: string | null;
+    reactions: { playerId: string; emoji: string }[];
+  } = { room: null, removed: null, reactions: [] };
   socket.on('room:state', (room) => (state.room = room));
+  socket.on('room:reaction', (reaction) => state.reactions.push(reaction));
   socket.on('room:removed', ({ reason }) => (state.removed = reason));
   await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
   return { socket, state };
@@ -151,5 +156,45 @@ describe('rooms over Socket.io', () => {
     ok(await a.socket.emitWithAck('room:kick', { playerId: dup.state.room!.you }));
     await until(() => dup.state.removed === 'kicked');
     await until(() => a.state.room?.seats.length === 1);
+  });
+
+  it('sends reactions to everyone at the table, and nowhere else', async () => {
+    const a = await client();
+    const b = await client();
+    const outsider = await client();
+    const { code } = ok(await a.socket.emitWithAck('room:create', { name: 'A', token: token(1) }));
+    ok(await b.socket.emitWithAck('room:join', { code, name: 'B', token: token(2) }));
+    // Someone at another table, and someone connected but in no room at all.
+    ok(await outsider.socket.emitWithAck('room:create', { name: 'C', token: token(3) }));
+    const idle = await client();
+    ok(await a.socket.emitWithAck('room:update', { config: { turnTimerSeconds: 0 } }));
+    ok(await a.socket.emitWithAck('game:start'));
+    await until(() => b.state.room?.status === 'playing');
+
+    ok(await b.socket.emitWithAck('room:react', { emoji: '👏' }));
+    const expected = [{ playerId: b.state.room!.you, emoji: '👏' }];
+    await until(() => a.state.reactions.length === 1 && b.state.reactions.length === 1);
+    expect(a.state.reactions).toEqual(expected);
+    expect(b.state.reactions).toEqual(expected);
+
+    // Too soon after the last one: refused, and nobody hears it.
+    expect(await b.socket.emitWithAck('room:react', { emoji: '👏' })).toEqual({
+      ok: false,
+      error: 'Slow down a little',
+    });
+    // Only the fixed list is allowed.
+    for (const emoji of ['🍕', 'hi', '<b>x</b>', null, ['👍']]) {
+      // @ts-expect-error: a hostile client can send anything
+      const result = await a.socket.emitWithAck('room:react', { emoji });
+      expect(result).toEqual({ ok: false, error: 'Unknown reaction' });
+    }
+    // Outside a room there's no one to react to.
+    expect((await idle.socket.emitWithAck('room:react', { emoji: '👍' })).ok).toBe(false);
+
+    // Give any stray event time to arrive before checking nothing leaked.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(a.state.reactions).toEqual(expected);
+    expect(outsider.state.reactions).toEqual([]);
+    expect(idle.state.reactions).toEqual([]);
   });
 });

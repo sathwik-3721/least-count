@@ -15,6 +15,19 @@ export const NEXT_ROUND_SECONDS = 12;
 /** Bot seat names, used in order. */
 export const BOT_NAMES = ['Ravi', 'Lakshmi', 'Srinu', 'Padma', 'Venkat', 'Anjali', 'Kiran'];
 
+/** The quick reactions a player can send at the table. Anything else is refused. */
+export const REACTIONS = ['👍', '😂', '😮', '😬', '🔥', '👏'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+/** How long a reaction stays over a seat. */
+export const REACTION_SHOW_MS = 2_000;
+/** Server-side limits per player: one reaction a second, and at most a burst within a window. */
+export const REACTION_MIN_GAP_MS = 1_000;
+export const REACTION_BURST = { count: 5, windowMs: 10_000 } as const;
+
+export function isReaction(value: unknown): value is Reaction {
+  return (REACTIONS as readonly unknown[]).includes(value);
+}
+
 /** Uppercases and strips anything outside the code alphabet ("ab c-d2" → "ABCD2"). */
 export function normalizeRoomCode(input: string): string {
   return [...input.toUpperCase()].filter((c) => ROOM_CODE_ALPHABET.includes(c)).join('');
@@ -103,6 +116,8 @@ export interface ClientToServerEvents {
   'game:backToLobby': (reply: Reply) => void;
   // Anyone seated:
   'game:action': (action: ClientAction, reply: Reply) => void;
+  /** A quick reaction for everyone at the table. Rate limited; never stored in the move log. */
+  'room:react': (p: { emoji: Reaction }, reply: Reply) => void;
 }
 
 export interface ServerToClientEvents {
@@ -110,6 +125,8 @@ export interface ServerToClientEvents {
   'room:state': (room: RoomView) => void;
   /** You no longer have a seat here. */
   'room:removed': (p: { reason: RemovedReason }) => void;
+  /** Someone at your table (you included) reacted. */
+  'room:reaction': (p: { playerId: PlayerId; emoji: Reaction }) => void;
 }
 
 /**

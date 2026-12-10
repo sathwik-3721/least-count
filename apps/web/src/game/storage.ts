@@ -23,6 +23,8 @@ export interface Prefs {
   readonly fourColor: boolean;
   /** Classic Felt (green cloth) or VIP Lounge (charcoal cloth, gold rail). */
   readonly tableTheme: TableTheme;
+  /** Online: hide other players' emoji reactions (your own still show). */
+  readonly muteReactions: boolean;
 }
 
 export const DEFAULT_SETUP: SoloSetup = {
@@ -31,7 +33,7 @@ export const DEFAULT_SETUP: SoloSetup = {
   config: DEFAULT_RULES,
 };
 
-export const DEFAULT_PREFS: Prefs = { fourColor: false, tableTheme: 'felt' };
+export const DEFAULT_PREFS: Prefs = { fourColor: false, tableTheme: 'felt', muteReactions: false };
 
 type Store = 'local' | 'session';
 
@@ -87,6 +89,7 @@ export function parsePrefs(data: unknown): Prefs {
     tableTheme: TABLE_THEMES.includes(d.tableTheme as TableTheme)
       ? (d.tableTheme as TableTheme)
       : DEFAULT_PREFS.tableTheme,
+    muteReactions: d.muteReactions === true,
   };
 }
 

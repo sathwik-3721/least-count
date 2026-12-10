@@ -1,5 +1,11 @@
 import { BOT_LEVELS, type BotLevel, type RuleConfig } from '@least-count/engine';
-import { normalizeRoomCode, type ClientAction, type RoomUpdate } from '@least-count/protocol';
+import {
+  isReaction,
+  normalizeRoomCode,
+  type ClientAction,
+  type Reaction,
+  type RoomUpdate,
+} from '@least-count/protocol';
 import { RoomError } from './Room';
 
 /**
@@ -43,6 +49,12 @@ export function parseLevel(value: unknown): BotLevel {
 
 export function parsePlayerId(value: unknown): string {
   return string(value, 64);
+}
+
+/** One of the fixed REACTIONS; anything else (other emoji, text, markup) is refused. */
+export function parseReaction(value: unknown): Reaction {
+  if (!isReaction(value)) throw new RoomError('Unknown reaction');
+  return value;
 }
 
 export function parseUpdate(value: unknown): RoomUpdate {

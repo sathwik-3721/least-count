@@ -69,5 +69,5 @@ export function Online({
   if (room.status === 'lobby' || !room.game) {
     return <Lobby room={room} online={online} prefs={prefs} onPrefsChange={onPrefsChange} />;
   }
-  return <OnlineGame room={room} online={online} prefs={prefs} />;
+  return <OnlineGame room={room} online={online} prefs={prefs} onPrefsChange={onPrefsChange} />;
 }

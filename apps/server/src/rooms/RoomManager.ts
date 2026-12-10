@@ -34,6 +34,7 @@ export class RoomManager {
       events: {
         onChange: (r) => this.deps.events.onChange(r),
         onSeatRemoved: (r, id, reason) => this.deps.events.onSeatRemoved(r, id, reason),
+        onReaction: (r, id, emoji) => this.deps.events.onReaction(r, id, emoji),
         onClose: (r) => {
           this.rooms.delete(r.code);
           this.deps.events.onClose(r);

@@ -198,7 +198,7 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
         </div>
       </Panel>
 
-      <DisplayPrefs prefs={prefs} onPrefsChange={onPrefsChange} />
+      <DisplayPrefs prefs={prefs} onPrefsChange={onPrefsChange} showReactions />
 
       {error && (
         <Pill tone="danger" icon={<AlertIcon />} className="self-start whitespace-normal">
