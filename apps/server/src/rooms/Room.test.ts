@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseBotAction, seedRng, type PlayerId } from '@least-count/engine';
 import {
-  DEAL_ANIMATION_MS,
+  dealAnimationMs,
   NEXT_ROUND_SECONDS,
   REACTION_BURST,
   REACTION_MIN_GAP_MS,
@@ -225,7 +225,7 @@ describe('playing', () => {
     const bot = room.view(host).seats[1]!.id;
     expect(room.view(host).game!.currentPlayerId).toBe(bot); // the deal moved round
     // The deal animation, then the bot's usual second of thinking.
-    vi.advanceTimersByTime(DEAL_ANIMATION_MS + 999);
+    vi.advanceTimersByTime(dealAnimationMs(2 * 7) + 999);
     expect(room.view(host).game!.currentPlayerId).toBe(bot);
     expect(room.view(host).game!.phase).toBe('AWAITING_ACTION');
     vi.advanceTimersByTime(1);
@@ -246,8 +246,8 @@ describe('playing', () => {
     room.update(host, { config: { turnTimerSeconds: 15 } });
     room.start(host);
     // The clock starts once the deal animation has played.
-    expect(room.view(host).turnElapsedMs).toBe(-DEAL_ANIMATION_MS);
-    vi.advanceTimersByTime(DEAL_ANIMATION_MS + 14_999);
+    expect(room.view(host).turnElapsedMs).toBe(-dealAnimationMs(2 * 7));
+    vi.advanceTimersByTime(dealAnimationMs(2 * 7) + 14_999);
     expect(room.view(host).game!.currentPlayerId).toBe(host);
     vi.advanceTimersByTime(1);
     expect(room.view(host).game!.currentPlayerId).not.toBe(host);

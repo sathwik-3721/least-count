@@ -1,9 +1,15 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { PlayerView } from '@least-count/engine';
-import { DEAL_ANIMATION_MS } from '@least-count/protocol';
+import {
+  cardsDealt,
+  DEAL_FLIGHT_MS,
+  DEAL_SHUFFLE_MS,
+  dealAnimationMs,
+  dealStaggerMs,
+} from '@least-count/protocol';
 import { dealOrder } from '../../game/view';
-import { Card, DEAL_FLIGHT_MS, EASE_IN_OUT, EASE_OUT, SHUFFLE_MS, tilt } from '../../ui';
+import { Card, EASE_IN_OUT, EASE_OUT, tilt } from '../../ui';
 
 /** How many face-down cards stand in for the deck while it's riffled. */
 const DECK_GHOSTS = 8;
@@ -56,6 +62,10 @@ function boxOf(el: Element | null): Box | null {
 export function DealAnimation({ view, mode, rootRef, onDone }: DealAnimationProps) {
   const reduce = useReducedMotion();
   const [scene, setScene] = useState<{ deck: Box; flights: Flight[] } | null>(null);
+  // Fixed when the deal starts, matching the wait the server (or solo game) puts before turn 1.
+  const [duration] = useState(() =>
+    mode === 'deal' ? dealAnimationMs(cardsDealt(view)) : DEAL_SHUFFLE_MS + 100,
+  );
 
   useLayoutEffect(() => {
     if (reduce) return;
@@ -72,10 +82,10 @@ export function DealAnimation({ view, mode, rootRef, onDone }: DealAnimationProp
     }
     const flights: Flight[] = [];
     if (mode === 'deal') {
+      // One card at a time round the table: player 1, player 2, … then round again. The same
+      // timing sets when the server (or solo game) starts the first turn.
       const order = dealOrder(view);
-      // Squeeze the stagger so the last card lands just before the round starts.
-      const window = DEAL_ANIMATION_MS - SHUFFLE_MS - DEAL_FLIGHT_MS - 100;
-      const stagger = Math.min(80, window / Math.max(1, order.length - 1));
+      const stagger = dealStaggerMs(order.length);
       order.forEach((id, k) => {
         const to = targets.get(id);
         if (!to) return;
@@ -86,7 +96,7 @@ export function DealAnimation({ view, mode, rootRef, onDone }: DealAnimationProp
           dy: to.y - deck.y,
           scale: id === view.you ? 1 : SEAT_SCALE,
           rotate: tilt(key, 10),
-          delay: (SHUFFLE_MS + k * stagger) / 1000,
+          delay: (DEAL_SHUFFLE_MS + k * stagger) / 1000,
         });
       });
     }
@@ -101,7 +111,7 @@ export function DealAnimation({ view, mode, rootRef, onDone }: DealAnimationProp
       onDone();
       return;
     }
-    const timer = setTimeout(onDone, mode === 'deal' ? DEAL_ANIMATION_MS : SHUFFLE_MS + 100);
+    const timer = setTimeout(onDone, duration);
     if (mode === 'shuffle') return () => clearTimeout(timer);
     const skip = () => onDone();
     window.addEventListener('keydown', skip);
@@ -109,7 +119,7 @@ export function DealAnimation({ view, mode, rootRef, onDone }: DealAnimationProp
       clearTimeout(timer);
       window.removeEventListener('keydown', skip);
     };
-  }, [reduce, mode, onDone]);
+  }, [reduce, mode, duration, onDone]);
 
   if (reduce) return null;
 
@@ -145,7 +155,7 @@ export function DealAnimation({ view, mode, rootRef, onDone }: DealAnimationProp
                   rotate: [0, half * 6, 0],
                 }}
                 transition={{
-                  duration: SHUFFLE_MS / 1000,
+                  duration: DEAL_SHUFFLE_MS / 1000,
                   times: [0, 0.45, 1],
                   ease: EASE_IN_OUT,
                   delay: (i >> 1) * 0.015,

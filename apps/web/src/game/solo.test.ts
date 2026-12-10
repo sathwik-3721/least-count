@@ -6,7 +6,10 @@ import {
   seedRng,
   type RuleConfig,
 } from '@least-count/engine';
-import { DEAL_ANIMATION_MS, formatLogEntry } from '@least-count/protocol';
+import { dealAnimationMs, formatLogEntry } from '@least-count/protocol';
+
+/** The default setup deals 7 cards to each of 4 players. */
+const DEAL_MS = dealAnimationMs(4 * 7);
 import {
   applySoloAction,
   botDelay,
@@ -82,7 +85,7 @@ describe('turn flow', () => {
     if (!drop.ok) throw new Error(drop.error.message);
     game = drop.game;
     // Same turn: the timer keeps running (it starts once the deal animation has played).
-    expect(game.turnStartedAt).toBe(DEAL_ANIMATION_MS);
+    expect(game.turnStartedAt).toBe(DEAL_MS);
 
     const draw = applySoloAction(game, { type: 'DRAW', playerId: HUMAN_ID, source: 'closed' }, 20);
     if (!draw.ok) throw new Error(draw.error.message);
@@ -97,7 +100,7 @@ describe('turn flow', () => {
 
   it('starts the first turn of each round after the deal animation', () => {
     const game = startSoloGame(setup(), 3, 1_000);
-    expect(game.turnStartedAt).toBe(1_000 + DEAL_ANIMATION_MS);
+    expect(game.turnStartedAt).toBe(1_000 + DEAL_MS);
 
     // Play to the end of the round, then deal again.
     let current = game;
@@ -112,7 +115,7 @@ describe('turn flow', () => {
     expect(current.state.phase).toBe('ROUND_END');
     const next = startNextRound(current, 50_000);
     expect(next.state.round.turnNumber).toBe(1);
-    expect(next.turnStartedAt).toBe(50_000 + DEAL_ANIMATION_MS);
+    expect(next.turnStartedAt).toBe(50_000 + DEAL_MS);
   });
 
   it('makes a bot opening a round wait for the deal, then think as usual', () => {

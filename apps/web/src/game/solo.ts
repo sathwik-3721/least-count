@@ -23,7 +23,8 @@ import {
 import {
   appendLog,
   BOT_NAMES,
-  DEAL_ANIMATION_MS,
+  cardsDealt,
+  dealAnimationMs,
   describeAction,
   roundDealtEntry,
   type LogEntry,
@@ -48,7 +49,7 @@ export interface SoloGame {
   /**
    * When the current turn (or the round-end pause) began, in ms. Drives the turn timer and the
    * next-round countdown. Dropping doesn't restart it: the timer covers the whole turn.
-   * After a deal it lies `DEAL_ANIMATION_MS` in the future, so the first turn waits for the
+   * After a deal it lies `dealAnimationMs()` in the future, so the first turn waits for the
    * deal animation.
    */
   readonly turnStartedAt: number;
@@ -70,7 +71,7 @@ export function startSoloGame(setup: SoloSetup, seed: number, now: number): Solo
     bots,
     botRng: seedRng(seed ^ 0x2545f491),
     log: appendLog([], [roundDealtEntry(state)]),
-    turnStartedAt: now + DEAL_ANIMATION_MS,
+    turnStartedAt: now + dealAnimationMs(cardsDealt(state)),
   };
 }
 
@@ -92,7 +93,7 @@ export function applySoloAction(game: SoloGame, action: Action, now: number): So
         turnKey(before) === turnKey(after)
           ? game.turnStartedAt
           : action.type === 'NEXT_ROUND'
-            ? now + DEAL_ANIMATION_MS
+            ? now + dealAnimationMs(cardsDealt(after))
             : now,
     },
   };

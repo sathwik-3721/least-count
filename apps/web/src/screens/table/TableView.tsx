@@ -8,7 +8,8 @@ import type {
   PublicPlayer,
 } from '@least-count/engine';
 import {
-  DEAL_ANIMATION_MS,
+  cardsDealt,
+  dealAnimationMs,
   type ClientAction,
   type LogEntry,
   type Reaction,
@@ -126,7 +127,7 @@ export function TableView(props: TableViewProps) {
   // The last round whose deal animation has played. A round dealt just now (its first turn still
   // lies ahead) gets the animation; joining or refreshing later in a round doesn't.
   const [dealtRound, setDealtRound] = useState(() =>
-    props.turnStartedAt - Date.now() > DEAL_ANIMATION_MS / 2
+    props.turnStartedAt - Date.now() > dealAnimationMs(cardsDealt(view)) / 2
       ? view.roundNumber - 1
       : view.roundNumber,
   );

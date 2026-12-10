@@ -19,8 +19,9 @@ import {
 import {
   appendLog,
   BOT_NAMES,
+  cardsDealt,
   cleanName,
-  DEAL_ANIMATION_MS,
+  dealAnimationMs,
   describeAction,
   logFor,
   NEXT_ROUND_SECONDS,
@@ -246,7 +247,7 @@ export class Room {
     this.log = appendLog([], [roundDealtEntry(this.game)]);
     this.status = 'playing';
     // The first turn starts once the deal animation has played.
-    this.turnStartedAt = this.deps.clock.now() + DEAL_ANIMATION_MS;
+    this.turnStartedAt = this.deps.clock.now() + dealAnimationMs(cardsDealt(this.game));
     this.changed();
   }
 
@@ -468,7 +469,7 @@ export class Room {
     this.log = appendLog(this.log, describeAction(before, action, after));
     if (turnKey(before) !== turnKey(after)) {
       // A fresh deal: the first turn starts once the deal animation has played.
-      const grace = action.type === 'NEXT_ROUND' ? DEAL_ANIMATION_MS : 0;
+      const grace = action.type === 'NEXT_ROUND' ? dealAnimationMs(cardsDealt(after)) : 0;
       this.turnStartedAt = this.deps.clock.now() + grace;
     }
     this.changed();
