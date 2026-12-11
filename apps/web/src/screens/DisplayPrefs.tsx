@@ -25,6 +25,12 @@ export function DisplayPrefs({ prefs, onPrefsChange, showReactions = false }: Di
     <Panel glass className="flex flex-col gap-4">
       <h2 className="text-xl">Your display</h2>
       <Segmented
+        label="Game sounds and haptics"
+        value={prefs.soundEnabled}
+        options={[{ value: true, label: 'On' }, { value: false, label: 'Off' }]}
+        onChange={(soundEnabled) => onPrefsChange({ ...prefs, soundEnabled })}
+      />
+      <Segmented
         label="Table"
         value={prefs.tableTheme}
         options={TABLE_OPTIONS}
