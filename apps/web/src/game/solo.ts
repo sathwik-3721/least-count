@@ -27,6 +27,7 @@ import {
   dealAnimationMs,
   describeAction,
   roundDealtEntry,
+  turnKey,
   type LogEntry,
 } from '@least-count/protocol';
 
@@ -97,11 +98,6 @@ export function applySoloAction(game: SoloGame, action: Action, now: number): So
             : now,
     },
   };
-}
-
-/** Changes whenever a new turn starts or the round ends. */
-function turnKey(state: GameState): string {
-  return `${state.round.number}:${state.round.turnNumber}:${state.phase === 'ROUND_END' || state.phase === 'MATCH_END' ? state.phase : 'play'}`;
 }
 
 export interface BotStep {

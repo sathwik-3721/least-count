@@ -31,6 +31,7 @@ import {
   roundDealtEntry,
   SEAT_HOLD_SECONDS,
   toEngineAction,
+  turnKey,
   type ClientAction,
   type LogEntry,
   type Reaction,
@@ -588,10 +589,4 @@ function seatView(seat: Seat): SeatView {
     connected: seat.connected,
     botControlled: seat.botControlled,
   };
-}
-
-/** Changes when a new turn starts or the round ends: the turn timer restarts then. */
-function turnKey(state: GameState): string {
-  const pause = state.phase === 'ROUND_END' || state.phase === 'MATCH_END';
-  return `${state.round.number}:${state.round.turnNumber}:${pause ? state.phase : 'play'}`;
 }
