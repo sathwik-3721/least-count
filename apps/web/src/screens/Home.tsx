@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react';
 import { buildDeck } from '@least-count/engine';
 import type { SoloSetup } from '../game/solo';
+import type { Prefs } from '../game/storage';
 import { useServerStatus, wakeServer, type ServerStatus } from '../net/health';
 import { Button, Card, EASE_OUT, StatusDot, type StatusDotTone } from '../ui';
 import { RulesModal } from './RulesModal';
@@ -48,6 +49,8 @@ function usePointerTilt() {
 export interface HomeProps {
   onPlaySolo: () => void;
   onPlayOnline: () => void;
+  prefs: Prefs;
+  onPrefsChange: (prefs: Prefs) => void;
   /** The last solo setup, for a one-tap rematch. */
   lastSetup?: SoloSetup;
   onQuickDeal?: () => void;
@@ -59,7 +62,7 @@ const SERVER_DOT: Record<ServerStatus, { tone: StatusDotTone; label: string }> =
   offline: { tone: 'down', label: 'Server offline' },
 };
 
-export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeProps) {
+export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal, prefs, onPrefsChange }: HomeProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const tilt = usePointerTilt();
   // Wake the (possibly sleeping) game server now, silently, so it's ready by the time someone
@@ -127,6 +130,9 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
       </motion.div>
 
       <motion.div className="flex w-full max-w-xs flex-col gap-3" {...enter(0.42)}>
+        <Button variant="ghost" onClick={() => onPrefsChange({ ...prefs, soundEnabled: !prefs.soundEnabled })} aria-pressed={prefs.soundEnabled}>
+          Sound: {prefs.soundEnabled ? 'On' : 'Off'}
+        </Button>
         <Button variant="primary" size="lg" onClick={onPlaySolo}>
           Play vs bots
         </Button>
