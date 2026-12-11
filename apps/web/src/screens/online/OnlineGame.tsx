@@ -45,6 +45,8 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
       view={game}
       log={room.log}
       fourColor={prefs.fourColor}
+      soundEnabled={prefs.soundEnabled}
+      onSoundEnabledChange={(soundEnabled) => onPrefsChange({ ...prefs, soundEnabled })}
       tableTheme={prefs.tableTheme}
       orientation={prefs.orientation}
       botLevels={botLevels}
