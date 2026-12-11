@@ -67,7 +67,7 @@ export function resolveRuleConfig(overrides: Partial<RuleConfig> = {}): RuleConf
     }
   }
   for (const key of Object.keys(overrides)) {
-    if (!(key in RULE_OPTIONS)) throw new RangeError(`Unknown rule ${key}`);
+    if (!Object.hasOwn(RULE_OPTIONS, key)) throw new RangeError(`Unknown rule ${key}`);
   }
   return config;
 }

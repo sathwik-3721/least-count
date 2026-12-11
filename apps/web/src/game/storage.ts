@@ -118,7 +118,8 @@ export const savePrefs = (prefs: Prefs) => write(PREFS_KEY, prefs);
 export function parseSoloMatch(data: unknown): SoloGame | null {
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
-  if (d.v !== 1 || !d.game || typeof d.game !== 'object') return null;
+  // v2: the RNG state became four words (issue #42); older saves can't be resumed.
+  if (d.v !== 2 || !d.game || typeof d.game !== 'object') return null;
   const game = d.game as SoloGame;
   const ok =
     typeof game.turnStartedAt === 'number' &&
@@ -142,7 +143,7 @@ export function parseSoloMatch(data: unknown): SoloGame | null {
 }
 
 export const loadSoloMatch = () => parseSoloMatch(read(SOLO_MATCH_KEY, 'session'));
-export const saveSoloMatch = (game: SoloGame) => write(SOLO_MATCH_KEY, { v: 1, game }, 'session');
+export const saveSoloMatch = (game: SoloGame) => write(SOLO_MATCH_KEY, { v: 2, game }, 'session');
 export function clearSoloMatch() {
   try {
     sessionStorage.removeItem(SOLO_MATCH_KEY);

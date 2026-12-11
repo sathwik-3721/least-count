@@ -3,6 +3,7 @@ import {
   chooseBotAction,
   DEFAULT_RULES,
   getPlayerView,
+  isMatchingDrop,
   seedRng,
   type RuleConfig,
 } from '@least-count/engine';
@@ -76,10 +77,11 @@ describe('turn flow', () => {
     let game = startSoloGame(setup(), 3, 0);
     expect(nextBotStep(game)).toBeNull();
 
-    const hand = game.state.players[0]!.hand;
+    // A card that doesn't match the start card, so the turn goes on to a draw.
+    const card = game.state.players[0]!.hand.find((c) => !isMatchingDrop(game.state, c))!;
     const drop = applySoloAction(
       game,
-      { type: 'DROP', playerId: HUMAN_ID, cardIds: [hand[0]!.id] },
+      { type: 'DROP', playerId: HUMAN_ID, cardIds: [card.id] },
       10,
     );
     if (!drop.ok) throw new Error(drop.error.message);

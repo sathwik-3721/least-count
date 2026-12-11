@@ -36,8 +36,18 @@ describe('rng', () => {
     expect(input[0]).toBe(0);
   });
 
+  it('takes a four-word seed, and its state survives a JSON round trip', () => {
+    const s = seedRng([1, 2, 3, 0xffffffff]);
+    expect(s).not.toEqual(seedRng([1, 2, 3, 0xfffffffe]));
+    const copy = JSON.parse(JSON.stringify(s)) as typeof s;
+    expect(shuffle([1, 2, 3, 4, 5, 6, 7, 8], copy)).toEqual(shuffle([1, 2, 3, 4, 5, 6, 7, 8], s));
+    for (const w of s) expect(Number.isInteger(w) && w >= 0 && w < 2 ** 32).toBe(true);
+  });
+
   it('rejects bad arguments', () => {
     expect(() => seedRng(Number.NaN)).toThrow(RangeError);
-    expect(() => randomInt(1, 0)).toThrow(RangeError);
+    expect(() => seedRng([])).toThrow(RangeError);
+    expect(() => seedRng([1, 2, 3, 4, 5])).toThrow(RangeError);
+    expect(() => randomInt(seedRng(1), 0)).toThrow(RangeError);
   });
 });
