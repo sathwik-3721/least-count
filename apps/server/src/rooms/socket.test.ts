@@ -158,6 +158,19 @@ describe('rooms over Socket.io', () => {
     await until(() => a.state.room?.seats.length === 1);
   });
 
+  it('keeps one seat per socket: taking a second seat puts the first offline', async () => {
+    const a = await client();
+    const b = await client();
+    const { code } = ok(await a.socket.emitWithAck('room:create', { name: 'A', token: token(1) }));
+    ok(await b.socket.emitWithAck('room:join', { code, name: 'B', token: token(2) }));
+    ok(await b.socket.emitWithAck('room:join', { code, name: 'C', token: token(3) }));
+    const connected = () => a.state.room?.seats.map((s) => s.connected).join();
+    await until(() => connected() === 'true,false,true');
+
+    b.socket.disconnect();
+    await until(() => a.state.room?.seats.every((s) => s.connected === (s.name === 'A')) ?? false);
+  });
+
   it('sends reactions to everyone at the table, and nowhere else', async () => {
     const a = await client();
     const b = await client();

@@ -133,6 +133,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Back to the lobby frees the seats of players still away with a stand-in playing for them, so they don't block the next match.
   - The host role passes to a connected player when the host leaves or their hold runs out. The room closes when no humans are left.
   - A duplicated tab shares the token: the newest tab takes the seat, and the old one gets `room:removed` with `replaced`.
+  - One socket holds one seat: when a socket sits somewhere new (`sit()` in `socket.ts`), its old seat goes offline and gets the usual hold.
 - **Socket layer** (`rooms/socket.ts`):
   - It validates every payload (`validate.ts`) and maps sockets to seats.
   - After each room change, it sends each connected player their own `RoomView`.
@@ -216,5 +217,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Suited runs (in the issue's title) were left out on purpose and need their own issue.
 - **Issue #36 (emoji reactions)** on `feat/emoji-reactions` (PR to `main`), not yet committed. Checks: 227 tests, typecheck, lint, format, build and the networked smoke all pass. Not yet checked by eye in a browser (two tabs at 360 px and desktop).
 - **Shuffle/deal animations and landscape mode** on `feat/deal-shuffle-landscape` (PR to `main`), not yet committed: the deal animation (one card at a time round the table, slowed down) with a matching first-turn wait (server and solo), the mid-round reshuffle riffle, the landscape table layout and the Auto/Portrait/Landscape preference. Checks before the slow-down: 232 tests, typecheck, lint, format, build and the networked smoke passed; the slower per-card deal hasn't been run through them yet. Layouts checked in headless Chrome at 360×740, 390×844, 740×360 and 844×390. Still to try on real phones: the orientation lock (Android) and the hint (iPhone).
-- **Issue #41 (ghost seat after Back to the lobby)** on `fix/ghost-seat-after-lobby` (PR to `main`), not yet committed: `Room.backToLobby()` now frees the seats of players whose hold ran out mid-match (still `botControlled`) instead of turning them back into offline humans nobody could free. New `Room.test.ts` case. Server tests, typecheck, lint and format pass.
+- **Issue #41 (ghost seat after Back to the lobby)**: done, merged to `main`. `Room.backToLobby()` frees the seats of players whose hold ran out mid-match.
+- **Issue #43 (one seat per socket)** on `fix/socket-old-seat` (PR to `main`), not yet committed: `sit()` in `socket.ts` unlinks the socket's previous seat and marks it disconnected, so its hold can free it and an abandoned room can close. New `socket.test.ts` case. Server tests (41), typecheck, lint and format pass.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

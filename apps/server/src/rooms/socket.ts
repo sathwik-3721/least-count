@@ -106,6 +106,14 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
 
     function sit(room: Room, playerId: PlayerId) {
       const k = key(room.code, playerId);
+      const old = socket.data;
+      if (old.code && old.playerId && key(old.code, old.playerId) !== k) {
+        // One socket, one seat: the seat it held goes offline, so its hold can free it.
+        sockets.delete(key(old.code, old.playerId));
+        socket.data = {};
+        const oldRoom = manager.get(old.code);
+        if (oldRoom?.hasSeat(old.playerId)) oldRoom.disconnect(old.playerId);
+      }
       const previous = sockets.get(k);
       if (previous && previous !== socket) {
         // The same seat opened in another tab: the newest tab wins.
