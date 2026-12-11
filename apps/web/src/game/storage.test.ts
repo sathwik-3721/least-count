@@ -7,14 +7,21 @@ import { DEFAULT_PREFS, parsePrefs, parseSoloMatch } from './storage';
 const throughJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 describe('parsePrefs', () => {
-  it('defaults to Classic Felt and the two-color deck', () => {
+  it('defaults to Classic Felt, the two-color deck, and sound enabled', () => {
     expect(parsePrefs(null)).toEqual(DEFAULT_PREFS);
     expect(parsePrefs({ fourColor: true })).toEqual({
       fourColor: true,
       tableTheme: 'felt',
       muteReactions: false,
+      soundEnabled: true,
       orientation: 'auto',
     });
+  });
+
+  it('keeps sound enabled by default and accepts an explicit mute setting', () => {
+    expect(parsePrefs({}).soundEnabled).toBe(true);
+    expect(parsePrefs({ soundEnabled: false }).soundEnabled).toBe(false);
+    expect(parsePrefs({ soundEnabled: 'false' }).soundEnabled).toBe(true);
   });
 
   it("keeps the reactions mute, off unless it's exactly true", () => {
