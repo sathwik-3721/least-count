@@ -7,7 +7,7 @@ import {
   isMatchingDrop,
 } from './LeastCountEngine';
 import { getPlayerView } from './PlayerView';
-import { DEFAULT_RULES } from './RuleConfig';
+import { DEFAULT_RULES, resolveRuleConfig } from './RuleConfig';
 import { allCardIds, card, handOf, idsOf, labelsOf, scenario } from './testing';
 import type { Action, EngineErrorCode, GameState } from './types';
 
@@ -85,6 +85,16 @@ describe('createMatch', () => {
     expect(() =>
       createMatch({ players: players(2), seed: 1, config: { showLimit: 6 as never } }),
     ).toThrow(RangeError);
+  });
+
+  it('rejects built-in object keys as rules', () => {
+    for (const config of [
+      { toString: 'x' },
+      { hasOwnProperty: 5 },
+      JSON.parse('{"__proto__":{}}'),
+    ]) {
+      expect(() => resolveRuleConfig(config as never)).toThrow('Unknown rule');
+    }
   });
 });
 
