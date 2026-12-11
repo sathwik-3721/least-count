@@ -46,6 +46,7 @@ import { Seat } from './Seat';
 import { ShowReveal } from './ShowReveal';
 import { useHandDrag } from './useHandDrag';
 import type { ShownReaction } from '../../net/useOnline';
+import { useGameFeedback } from '../../game/useGameFeedback';
 
 /** Online only: quick emoji reactions over the seats, and the tray to send one. */
 export interface TableReactions {
@@ -64,6 +65,8 @@ export interface TableViewProps {
   view: PlayerView;
   log: readonly LogEntry[];
   fourColor: boolean;
+  soundEnabled?: boolean;
+  onSoundEnabledChange?: (enabled: boolean) => void;
   /** The cloth: Classic Felt (default) or VIP Lounge. Cards and controls look the same on both. */
   tableTheme?: TableTheme | undefined;
   /** "Your display": hold the table one way on phones, or follow the device (default). */
@@ -161,6 +164,8 @@ export function TableView(props: TableViewProps) {
   const turnFraction =
     playing && timerSeconds > 0 ? fractionLeft(props.turnStartedAt, timerSeconds, now) : null;
 
+  useGameFeedback({ enabled: props.soundEnabled ?? true, log, view, secondsLeft: turnSecondsLeft });
+
   const handDrag = useHandDrag(liveSelected, dropZone, (cards) => {
     props.clearError();
     void Promise.resolve(act({ type: 'DROP', cardIds: cards.map((c) => c.id) })).then((ok) => {
@@ -229,6 +234,11 @@ export function TableView(props: TableViewProps) {
             <span className="numeric mr-2 font-semibold text-text">Round {view.roundNumber}</span>
             <LatestMove id={latest?.id} text={latestText} className="hidden sm:inline" />
           </p>
+          {props.onSoundEnabledChange && (
+            <Button variant="ghost" aria-pressed={props.soundEnabled ?? true} onClick={() => props.onSoundEnabledChange?.(!(props.soundEnabled ?? true))}>
+              Sound {props.soundEnabled === false ? 'off' : 'on'}
+            </Button>
+          )}
           {props.reactions && (
             <ReactionTray
               onReact={props.reactions.onReact}
