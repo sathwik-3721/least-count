@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { LogEntry, PlayerId, PlayerView } from '@least-count/engine';
+import type { PlayerView } from '@least-count/engine';
+import type { LogEntry } from '@least-count/protocol';
 
 type Cue = 'drop' | 'draw' | 'match' | 'show' | 'bad-show' | 'turn' | 'tick' | 'win';
 
