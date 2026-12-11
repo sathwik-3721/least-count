@@ -134,6 +134,8 @@ export function App() {
         onPlaySolo={() => setScreen({ name: 'setup' })}
         onPlayOnline={() => setScreen({ name: 'online', inviteCode: '' })}
         lastSetup={lastSetup}
+        prefs={prefs}
+        onPrefsChange={changePrefs}
         onQuickDeal={() => setScreen(newMatch(lastSetup))}
       />
     );
