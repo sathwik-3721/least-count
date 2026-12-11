@@ -118,6 +118,7 @@ export function App() {
         setup={screen.setup}
         restored={screen.restored ?? null}
         prefs={prefs}
+        onPrefsChange={changePrefs}
         onLeave={() => {
           clearSoloMatch();
           setScreen({ name: 'home' });
