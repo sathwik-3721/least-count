@@ -265,11 +265,12 @@ export class Room {
     this.status = 'lobby';
     this.game = null;
     this.log = [];
-    // Seats a bot took over for good, from players who left, stay as bots.
-    for (const seat of this.seats) {
-      if (seat.kind === 'human' && seat.botControlled) seat.botControlled = false;
-    }
-    this.changed();
+    // Seats a bot took over for good, from players who left, stay as bots. Players whose hold ran
+    // out mid-match (a stand-in is playing for them) have no timer left to free their seat, so free it now.
+    const gone = this.seats.filter((s) => s.kind === 'human' && s.botControlled);
+    for (const seat of gone) this.releaseSeat(seat);
+    if (gone[0]) this.afterHumanLeft(gone[0]);
+    else this.changed();
   }
 
   // -------------------------------------------------------------------------

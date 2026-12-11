@@ -286,13 +286,8 @@ describe('playing', () => {
     expect(() => room.resume(T2)).toThrow('gone');
   });
 
-  it('plays a whole match: rounds deal themselves, then everyone returns to the lobby', () => {
-    const { room, host } = makeRoom();
-    room.addBot(host, 'easy');
-    room.addBot(host, 'hard');
-    room.update(host, { config: { turnTimerSeconds: 0, eliminationScore: 100 } });
-    room.start(host);
-
+  /** Plays the host's turns until the match ends; returns whether a round end was seen. */
+  function playToMatchEnd(room: Room, host: PlayerId) {
     let sawRoundEnd = false;
     for (let i = 0; i < 20_000; i++) {
       const game = room.view(host).game!;
@@ -307,14 +302,42 @@ describe('playing', () => {
         vi.advanceTimersByTime(1_000);
       }
     }
-    expect(sawRoundEnd).toBe(true);
     expect(room.view(host).game!.phase).toBe('MATCH_END');
+    return sawRoundEnd;
+  }
+
+  it('plays a whole match: rounds deal themselves, then everyone returns to the lobby', () => {
+    const { room, host } = makeRoom();
+    room.addBot(host, 'easy');
+    room.addBot(host, 'hard');
+    room.update(host, { config: { turnTimerSeconds: 0, eliminationScore: 100 } });
+    room.start(host);
+
+    expect(playToMatchEnd(room, host)).toBe(true);
 
     room.backToLobby(host);
     const view = room.view(host);
     expect(view.status).toBe('lobby');
     expect(view.game).toBeNull();
     expect(view.seats).toHaveLength(3);
+  });
+
+  it('frees the seat of a player whose hold ran out mid-match on return to the lobby', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.addBot(host, 'easy');
+    room.update(host, { config: { turnTimerSeconds: 0, eliminationScore: 100 } });
+    room.start(host);
+    room.disconnect(guest);
+    vi.advanceTimersByTime(SEAT_HOLD_SECONDS * 1000);
+    expect(room.view(host).seats[1]!.botControlled).toBe(true);
+
+    playToMatchEnd(room, host);
+    room.backToLobby(host);
+    expect(room.hasSeat(guest)).toBe(false);
+    expect(room.view(host).seats).toHaveLength(2);
+    expect(room.hostId).toBe(host);
+    expect(() => room.resume(T2)).toThrow('gone');
   });
 
   it('lets the host deal the next round early', () => {

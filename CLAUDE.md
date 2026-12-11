@@ -130,6 +130,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Seats and reconnects:** each browser tab keeps a secret token in `sessionStorage` (`web/src/net/session.ts`), so a refresh resumes the same seat (`room:resume`), and each tab is its own player.
   - A dropped player's seat is held for `SEAT_HOLD_SECONDS` (60). After that, a lobby seat is freed; mid-game, a Medium bot plays the seat (`botControlled`) until the player returns.
   - Leaving mid-game, or being removed by the host (allowed only once disconnected), turns the seat into a bot for good: engine seats can't change mid-match.
+  - Back to the lobby frees the seats of players still away with a stand-in playing for them, so they don't block the next match.
   - The host role passes to a connected player when the host leaves or their hold runs out. The room closes when no humans are left.
   - A duplicated tab shares the token: the newest tab takes the seat, and the old one gets `room:removed` with `replaced`.
 - **Socket layer** (`rooms/socket.ts`):
@@ -215,4 +216,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Suited runs (in the issue's title) were left out on purpose and need their own issue.
 - **Issue #36 (emoji reactions)** on `feat/emoji-reactions` (PR to `main`), not yet committed. Checks: 227 tests, typecheck, lint, format, build and the networked smoke all pass. Not yet checked by eye in a browser (two tabs at 360 px and desktop).
 - **Shuffle/deal animations and landscape mode** on `feat/deal-shuffle-landscape` (PR to `main`), not yet committed: the deal animation (one card at a time round the table, slowed down) with a matching first-turn wait (server and solo), the mid-round reshuffle riffle, the landscape table layout and the Auto/Portrait/Landscape preference. Checks before the slow-down: 232 tests, typecheck, lint, format, build and the networked smoke passed; the slower per-card deal hasn't been run through them yet. Layouts checked in headless Chrome at 360×740, 390×844, 740×360 and 844×390. Still to try on real phones: the orientation lock (Android) and the hint (iPhone).
+- **Issue #41 (ghost seat after Back to the lobby)** on `fix/ghost-seat-after-lobby` (PR to `main`), not yet committed: `Room.backToLobby()` now frees the seats of players whose hold ran out mid-match (still `botControlled`) instead of turning them back into offline humans nobody could free. New `Room.test.ts` case. Server tests, typecheck, lint and format pass.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)
