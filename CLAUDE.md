@@ -220,8 +220,9 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Shuffle/deal animations and landscape mode** on `feat/deal-shuffle-landscape` (PR to `main`), not yet committed: the deal animation (one card at a time round the table, slowed down) with a matching first-turn wait (server and solo), the mid-round reshuffle riffle, the landscape table layout and the Auto/Portrait/Landscape preference. Checks before the slow-down: 232 tests, typecheck, lint, format, build and the networked smoke passed; the slower per-card deal hasn't been run through them yet. Layouts checked in headless Chrome at 360×740, 390×844, 740×360 and 844×390. Still to try on real phones: the orientation lock (Android) and the hint (iPhone).
 - **Issue #41 (ghost seat after Back to the lobby)**: done, merged to `main`. `Room.backToLobby()` frees the seats of players whose hold ran out mid-match.
 - **Issue #43 (one seat per socket)**: done, merged to `main`. `sit()` in `socket.ts` puts the socket's previous seat offline.
-- **Issues #44 and #42** on `fix/rng-and-rule-keys` (PR to `main`), not yet committed, one commit each:
-  - #44: `resolveRuleConfig` checks rule keys with `Object.hasOwn`, so `toString`, `__proto__` and the like are refused.
-  - #42: the engine RNG is sfc32 (128-bit state), the server seeds matches and bots from crypto, and the solo save is `v: 2` (old saves are ignored).
-  - Checks: 236 tests, typecheck, lint, format and build pass; the sim still ranks Hard > Medium > Easy (hard beats medium 58%). Networked smoke not run.
+- **Issues #44 and #42**: done, merged to `main` (rule keys checked with `Object.hasOwn`; sfc32 RNG seeded from crypto online).
+- **Issues #45 and #46** on `chore/turnkey-and-rules-examples` (PR to `main`), not yet committed, one commit each:
+  - #45: `turnKey()` lives in `protocol/src/room.ts`, shared by `Room` and `solo.ts`. `RoomManager` spreads the room events and only wraps `onClose`.
+  - #46: How to play (`screens/RulesModal.tsx`) shows example cards under each rule, with captions and joining words ("then", "or", "vs"). New `RulesModal.test.tsx`.
+  - Checks: 237 tests, typecheck, lint and format pass. Not yet checked by eye at 360 px and desktop (the browser tool couldn't reach the dev server).
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)
