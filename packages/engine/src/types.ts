@@ -1,4 +1,5 @@
 import type { RuleConfig } from './RuleConfig';
+import type { RngState } from './rng';
 
 export type Suit = 'S' | 'H' | 'D' | 'C';
 
@@ -111,7 +112,7 @@ export interface GameState {
   readonly lastRoundResult: RoundResult | null;
   readonly winnerId: PlayerId | null;
   /** Seeded RNG state. Same seed + same actions = same game. */
-  readonly rngState: number;
+  readonly rngState: RngState;
 }
 
 export type Action =

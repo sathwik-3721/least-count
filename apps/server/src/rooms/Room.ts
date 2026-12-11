@@ -1,3 +1,4 @@
+import { getRandomValues } from 'node:crypto';
 import {
   applyAction,
   BOT_LEVELS,
@@ -97,7 +98,7 @@ export class Room {
 
   private readonly seats: Seat[] = [];
   private game: GameState | null = null;
-  private botRng: RngState = 0;
+  private botRng: RngState = seedRng(0);
   private log: LogEntry[] = [];
   private turnStartedAt = 0;
   private gameTimer: unknown = null;
@@ -237,13 +238,14 @@ export class Room {
     if (this.seats.length < MIN_PLAYERS) {
       throw new RoomError(`You need at least ${MIN_PLAYERS} players: add a bot or invite a friend`);
     }
-    const seed = Math.floor(this.deps.random() * 2 ** 31);
+    // 128 random bits each: a player must not be able to find the seed from the cards they see.
+    const seed = [...getRandomValues(new Uint32Array(4))];
     this.game = createMatch({
       players: this.seats.map((s) => ({ id: s.id, name: s.name })),
       config: this.config,
       seed,
     });
-    this.botRng = seedRng(seed ^ 0x2545f491);
+    this.botRng = seedRng([...getRandomValues(new Uint32Array(4))]);
     this.log = appendLog([], [roundDealtEntry(this.game)]);
     this.status = 'playing';
     // The first turn starts once the deal animation has played.

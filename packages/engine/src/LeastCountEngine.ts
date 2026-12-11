@@ -30,8 +30,8 @@ export interface MatchSetup {
   /** Seat order. 2–8 players with unique ids. */
   readonly players: readonly { readonly id: PlayerId; readonly name: string }[];
   readonly config?: Partial<RuleConfig>;
-  /** Any integer. The same seed and actions always replay the same match. */
-  readonly seed: number;
+  /** Any integer, or up to four uint32s (use four random ones online). The same seed and actions always replay the same match. */
+  readonly seed: number | readonly number[];
   /** Who deals round 1. Defaults to the last seat, so the first seat plays first. */
   readonly firstDealerId?: PlayerId;
 }

@@ -47,7 +47,7 @@ describe('parseSoloMatch', () => {
     );
     if (!moved.ok) throw new Error(moved.error.message);
 
-    const restored = parseSoloMatch(throughJson({ v: 1, game: moved.game }));
+    const restored = parseSoloMatch(throughJson({ v: 2, game: moved.game }));
     expect(restored).toEqual(moved.game);
   });
 
@@ -55,10 +55,10 @@ describe('parseSoloMatch', () => {
     const game = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
     expect(parseSoloMatch(null)).toBeNull();
     expect(parseSoloMatch('nope')).toBeNull();
-    expect(parseSoloMatch({ v: 2, game })).toBeNull();
-    expect(parseSoloMatch({ v: 1, game: { ...game, state: null } })).toBeNull();
-    expect(parseSoloMatch({ v: 1, game: { ...game, log: 'x' } })).toBeNull();
+    expect(parseSoloMatch({ v: 1, game })).toBeNull();
+    expect(parseSoloMatch({ v: 2, game: { ...game, state: null } })).toBeNull();
+    expect(parseSoloMatch({ v: 2, game: { ...game, log: 'x' } })).toBeNull();
     const noHuman = { ...game.state, players: game.state.players.filter((p) => p.id !== HUMAN_ID) };
-    expect(parseSoloMatch({ v: 1, game: { ...game, state: noHuman } })).toBeNull();
+    expect(parseSoloMatch({ v: 2, game: { ...game, state: noHuman } })).toBeNull();
   });
 });

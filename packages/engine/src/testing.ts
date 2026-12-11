@@ -92,7 +92,7 @@ export function scenario(s: Scenario): GameState {
     },
     lastRoundResult: null,
     winnerId: null,
-    rngState: 12345,
+    rngState: seedRng(12345),
   };
 }
 
