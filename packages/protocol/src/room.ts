@@ -1,4 +1,11 @@
-import type { Action, BotLevel, PlayerId, PlayerView, RuleConfig } from '@least-count/engine';
+import type {
+  Action,
+  BotLevel,
+  GameState,
+  PlayerId,
+  PlayerView,
+  RuleConfig,
+} from '@least-count/engine';
 import type { LogEntry } from './log';
 
 // ---------------------------------------------------------------------------
@@ -31,6 +38,15 @@ export function cardsDealt(game: {
   readonly config: { readonly cardsPerPlayer: number };
 }): number {
   return game.players.filter((p) => p.status !== 'eliminated').length * game.config.cardsPerPlayer;
+}
+
+/**
+ * Changes when a new turn starts or the round ends: the turn timer restarts then. Solo and the
+ * server both use it, so their timers agree.
+ */
+export function turnKey(state: GameState): string {
+  const pause = state.phase === 'ROUND_END' || state.phase === 'MATCH_END';
+  return `${state.round.number}:${state.round.turnNumber}:${pause ? state.phase : 'play'}`;
 }
 
 /** The gap between cards in a deal of `cards` cards. */
