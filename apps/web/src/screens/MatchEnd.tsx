@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { BotLevel, PlayerView } from '@least-count/engine';
 import { AlertIcon, BotIcon, Confetti, CrownIcon, EASE_OUT, Panel } from '../ui';
+import { ScoreHistory } from './table/ScoreHistory';
 
 export interface MatchEndProps {
   view: PlayerView;
@@ -89,6 +90,8 @@ export function MatchEnd({ view, bots, actions }: MatchEndProps) {
               </motion.li>
             ))}
           </ol>
+          <h2 className="mt-5 mb-2 text-xl">Score history</h2>
+          <ScoreHistory view={view} />
         </Panel>
       </motion.div>
 

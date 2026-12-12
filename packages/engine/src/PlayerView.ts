@@ -9,6 +9,7 @@ import type {
   PlayerId,
   PlayerStatus,
   RoundResult,
+  RoundSummary,
   StandardCard,
 } from './types';
 
@@ -53,6 +54,8 @@ export interface PlayerView {
   readonly openJoker: StandardCard;
   /** Revealed hands from the last Show. */
   readonly lastRoundResult: RoundResult | null;
+  /** Every finished round, oldest first: public, like the scores. */
+  readonly roundHistory: readonly RoundSummary[];
   readonly winnerId: PlayerId | null;
 }
 
@@ -100,6 +103,7 @@ export function getPlayerView(
     openPile: state.round.openPile,
     openJoker: state.round.openJoker,
     lastRoundResult: state.lastRoundResult,
+    roundHistory: state.roundHistory,
     winnerId: state.winnerId,
   };
 }

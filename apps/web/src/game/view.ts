@@ -140,3 +140,48 @@ export function dealOrder(view: PlayerView): PlayerId[] {
   for (let round = 0; round < view.config.cardsPerPlayer; round++) order.push(...inPlay);
   return order;
 }
+
+/** One player's round in the score history, or null if they sat it out (already out). */
+export interface ScoreCell {
+  readonly points: number;
+  /** Their score after the round's points. */
+  readonly scoreAfter: number;
+  /** What happened, in words, from recorded data only: "Show", "Bad Show", "Out", "Back at 65". */
+  readonly marks: readonly string[];
+}
+
+export interface ScoreRow {
+  readonly id: PlayerId;
+  readonly name: string;
+  readonly you: boolean;
+  readonly out: boolean;
+  /** One per finished round, in order. */
+  readonly cells: readonly (ScoreCell | null)[];
+  /** The current score: the same number as the standings. */
+  readonly total: number;
+}
+
+/** The round-by-round score table, straight from the engine's `roundHistory`. */
+export function scoreHistory(view: PlayerView): { rounds: number[]; rows: ScoreRow[] } {
+  const history = view.roundHistory;
+  return {
+    rounds: history.map((r) => r.roundNumber),
+    rows: view.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      you: p.id === view.you,
+      out: p.status === 'eliminated',
+      total: p.score,
+      cells: history.map((r) => {
+        const entry = r.players.find((e) => e.playerId === p.id);
+        if (!entry) return null;
+        const marks: string[] = [];
+        if (r.callerId === p.id) marks.push(r.outcome === 'good' ? 'Show' : 'Bad Show');
+        if (entry.eliminated) marks.push('Out');
+        const back = r.reentries.find((e) => e.playerId === p.id);
+        if (back) marks.push(`Back at ${back.score}`);
+        return { points: entry.points, scoreAfter: entry.scoreAfter, marks };
+      }),
+    })),
+  };
+}
