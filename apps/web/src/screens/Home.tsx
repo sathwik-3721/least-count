@@ -5,6 +5,7 @@ import type { SoloSetup } from '../game/solo';
 import { useServerStatus, wakeServer, type ServerStatus } from '../net/health';
 import { Button, Card, EASE_OUT, StatusDot, type StatusDotTone } from '../ui';
 import { RulesModal } from './RulesModal';
+import { SoundToggle } from './SoundToggle';
 
 const FAN = (() => {
   const deck = buildDeck(1);
@@ -51,6 +52,9 @@ export interface HomeProps {
   /** The last solo setup, for a one-tap rematch. */
   lastSetup?: SoloSetup;
   onQuickDeal?: () => void;
+  /** Leave out and there's no sound toggle. */
+  sound?: boolean;
+  onSoundChange?: (on: boolean) => void;
 }
 
 const SERVER_DOT: Record<ServerStatus, { tone: StatusDotTone; label: string }> = {
@@ -59,7 +63,14 @@ const SERVER_DOT: Record<ServerStatus, { tone: StatusDotTone; label: string }> =
   offline: { tone: 'down', label: 'Server offline' },
 };
 
-export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeProps) {
+export function Home({
+  onPlaySolo,
+  onPlayOnline,
+  lastSetup,
+  onQuickDeal,
+  sound,
+  onSoundChange,
+}: HomeProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const tilt = usePointerTilt();
   // Wake the (possibly sleeping) game server now, silently, so it's ready by the time someone
@@ -138,9 +149,14 @@ export function Home({ onPlaySolo, onPlayOnline, lastSetup, onQuickDeal }: HomeP
         )}
         <Button onClick={onPlayOnline}>Play with friends</Button>
         <StatusDot tone={server.tone} label={server.label} className="self-center" />
-        <Button variant="ghost" className="text-text-muted" onClick={() => setRulesOpen(true)}>
-          How to play
-        </Button>
+        <div className="flex justify-center gap-2">
+          <Button variant="ghost" className="text-text-muted" onClick={() => setRulesOpen(true)}>
+            How to play
+          </Button>
+          {sound !== undefined && onSoundChange && (
+            <SoundToggle on={sound} onChange={onSoundChange} className="text-text-muted" />
+          )}
+        </div>
       </motion.div>
 
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />

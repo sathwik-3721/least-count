@@ -118,6 +118,7 @@ export function App() {
         setup={screen.setup}
         restored={screen.restored ?? null}
         prefs={prefs}
+        onPrefsChange={changePrefs}
         onLeave={() => {
           clearSoloMatch();
           setScreen({ name: 'home' });
@@ -135,6 +136,8 @@ export function App() {
         onPlayOnline={() => setScreen({ name: 'online', inviteCode: '' })}
         lastSetup={lastSetup}
         onQuickDeal={() => setScreen(newMatch(lastSetup))}
+        sound={prefs.sound}
+        onSoundChange={(sound) => changePrefs({ ...prefs, sound })}
       />
     );
   }

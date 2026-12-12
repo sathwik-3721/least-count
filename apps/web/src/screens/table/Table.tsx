@@ -11,12 +11,20 @@ export interface TableProps {
   /** A match saved before a refresh, to carry on instead of dealing a new one. */
   restored?: SoloGame | null;
   prefs: Prefs;
+  onPrefsChange: (prefs: Prefs) => void;
   onLeave: () => void;
   onChangeSetup: () => void;
 }
 
 /** Solo play: the table, driven by a match running in this browser. */
-export function Table({ setup, restored, prefs, onLeave, onChangeSetup }: TableProps) {
+export function Table({
+  setup,
+  restored,
+  prefs,
+  onPrefsChange,
+  onLeave,
+  onChangeSetup,
+}: TableProps) {
   const solo = useSoloGame(setup, restored);
   const { game, view } = solo;
 
@@ -29,6 +37,7 @@ export function Table({ setup, restored, prefs, onLeave, onChangeSetup }: TableP
       fourColor={prefs.fourColor}
       tableTheme={prefs.tableTheme}
       orientation={prefs.orientation}
+      sound={{ on: prefs.sound, onChange: (sound) => onPrefsChange({ ...prefs, sound }) }}
       botLevels={game.bots}
       turnStartedAt={solo.turnStartedAt}
       countdownRunning={solo.countdownRunning}

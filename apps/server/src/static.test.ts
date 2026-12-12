@@ -22,6 +22,8 @@ beforeAll(async () => {
   await writeFile(join(dir, 'index.html'), PAGE);
   await writeFile(join(dir, 'assets', 'app-abc123.js'), SCRIPT);
   await writeFile(join(dir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await writeFile(join(dir, 'sw.js'), 'self.addEventListener("fetch", () => {});');
+  await writeFile(join(dir, 'manifest.webmanifest'), '{"name":"Least Count"}');
   await writeFile(join(base, 'secret.json'), '{"secret":true}');
 
   const handle = serveStatic(dir);
@@ -69,6 +71,15 @@ describe('serveStatic', () => {
     expect(res.headers['content-type']).toBe('text/javascript; charset=utf-8');
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect(res.body.toString()).toBe(SCRIPT);
+  });
+
+  it('serves the service worker and manifest revalidated, so a deploy is picked up', async () => {
+    const sw = await get('/sw.js');
+    expect(sw.headers['content-type']).toBe('text/javascript; charset=utf-8');
+    expect(sw.headers['cache-control']).toBe('no-cache');
+    const manifest = await get('/manifest.webmanifest');
+    expect(manifest.headers['content-type']).toBe('application/manifest+json');
+    expect(manifest.headers['cache-control']).toBe('no-cache');
   });
 
   it('gzips text when the browser accepts it, and only then', async () => {

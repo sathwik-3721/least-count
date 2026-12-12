@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, createMatch, type Action, type GameState } from '@least-count/engine';
+import {
+  applyAction,
+  createMatch,
+  DEFAULT_RULES,
+  type Action,
+  type GameState,
+} from '@least-count/engine';
 import {
   appendLog,
   cleanName,
@@ -56,6 +62,21 @@ describe('move log', () => {
     );
     expect(formatLogEntry(entry!, 'a', names)).toMatch(/^You dropped /);
     expect(formatLogEntry(entry!, 'b', names)).toMatch(/^Asha dropped /);
+    expect(entry!.cue).toBe(entry!.tone === 'match' ? 'match' : 'drop');
+  });
+
+  it('tags a Show with its sound cue, Good or Bad', () => {
+    const anyShow = createMatch({
+      players: [
+        { id: 'a', name: 'Asha' },
+        { id: 'b', name: 'Ravi' },
+      ],
+      config: { ...DEFAULT_RULES, showLimit: 'any' },
+      seed: 7,
+    });
+    const show: Action = { type: 'SHOW', playerId: 'a' };
+    const [entry] = describeAction(anyShow, show, play(anyShow, show));
+    expect(entry!.cue).toBe(entry!.tone === 'show' ? 'show' : 'badShow');
   });
 
   it('shows a drawn card only to the player who drew it', () => {
@@ -70,6 +91,7 @@ describe('move log', () => {
       /^You drew [AJQK2-9]|^You drew 10|^You drew Joker/,
     );
     expect(theirs[0]).not.toHaveProperty('privateText');
+    expect(theirs[0]!.cue).toBe('draw');
     expect(formatLogEntry(theirs[0]!, 'b', names)).toBe('Asha drew from the closed pile');
   });
 
