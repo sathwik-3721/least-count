@@ -11,6 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - PRs go **straight to `main`** (since December 2026; `dev` is retired). Each change gets its own branch, `feat/<name>` or `fix/<name>`, created from an up-to-date `main` (`git fetch`, then `git checkout -b fix/<name> origin/main`). Merging to `main` deploys (see Deploy).
 - **Claude may only check out and create branches.** Never run `git add`, `git commit`, or `git push`; the user does those.
 - At the end of every change, update this file (commands, architecture, status), then stop and wait for the user.
+- **Docs for people** live in `README.md` and `docs/` (game rules, architecture, multiplayer events, bot algorithm, development, deployment, design system; `docs/README.md` is the index). When a change alters something they describe (a rule, an event, a command, deploy behaviour, the bots), update the matching doc in the same change.
 
 ## Commands (run from the repo root; Node ≥ 20, npm workspaces)
 
@@ -257,4 +258,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Checks: 249 tests, typecheck, lint, format, build and the bot sim (Hard > Medium > Easy) pass. Headless Chrome at 360×740 and 412×915: Show is fully visible, the Scores sheet scrolls sideways, and a 20-round match opens on its last rounds with re-entry marks. Not yet checked on a real phone or in the desktop drawer.
   - Follow-ups on the same branch: the table replaced the Scores progress bars, and the solo Hint button is switched off (`hint` prop commented out in `Table.tsx`).
   - The empty `fix/hint-button-overflow` branch can be deleted.
+- **Docs** on `docs` (PR to `main`), not yet committed: a new `README.md` and `docs/` (index, game rules, architecture, multiplayer, bot algorithm, development, deployment, design system). Links checked; no code changes.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)
