@@ -46,6 +46,10 @@ export interface PlayerAreaProps {
   /** Solo only. */
   onSkipToEnd?: (() => void) | undefined;
   error: string | null;
+  /** Solo only: ask for a hint. Leave out and there's no Hint button. */
+  onHint?: (() => void) | undefined;
+  /** The hint, in words, while it still applies. */
+  hint?: string | null;
   drag?: HandDragHandlers | undefined;
   /** The deal animation is playing: the hand stays empty, then its cards turn face-up. */
   dealing?: boolean;
@@ -72,11 +76,14 @@ export function PlayerArea({
   spectating,
   onSkipToEnd,
   error,
+  onHint,
+  hint = null,
   drag,
   dealing = false,
 }: PlayerAreaProps) {
   const yourTurn = !dealing && view.currentPlayerId === view.you;
   const canSelect = yourTurn && view.phase === 'AWAITING_ACTION';
+  const canAct = view.phase === 'AWAITING_ACTION' || view.phase === 'AWAITING_DRAW';
   const hand = sortHand(view.hand);
   const selectedIds = new Set(selected.map((c) => c.id));
   const hints = sameRankIds(hand, selected);
@@ -218,6 +225,16 @@ export function PlayerArea({
             </span>
           </div>
           <div className="flex min-w-0 items-center gap-2 landscape-short:order-3">
+            {onHint && (
+              <Button
+                variant="ghost"
+                disabled={!yourTurn || !canAct}
+                onClick={onHint}
+                className="text-sm max-sm:px-2 sm:text-base"
+              >
+                Hint
+              </Button>
+            )}
             <Button
               disabled={!canSelect || selected.length === 0}
               onClick={onDrop}
@@ -242,6 +259,16 @@ export function PlayerArea({
             <ShowButton view={view} canShowNow={canShowNow} onShow={onShow} />
           </div>
         </div>
+      )}
+
+      {/* Kept mounted so screen readers announce each new hint. */}
+      {onHint && (
+        <p
+          aria-live="polite"
+          className="text-sm font-semibold text-text landscape-short:order-4 landscape-short:col-span-3 landscape-short:justify-self-center"
+        >
+          {hint}
+        </p>
       )}
 
       <AnimatePresence>

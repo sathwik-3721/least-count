@@ -36,6 +36,7 @@ export function Table({ setup, restored, prefs, onLeave, onChangeSetup }: TableP
       error={solo.error?.message ?? null}
       clearError={solo.clearError}
       nextRound={solo.nextRound}
+      hint={solo.hint}
       skipToEnd={solo.skipToEnd}
       leaveWarning="This match will end. A refresh keeps it, but leaving doesn't."
       onLeave={onLeave}
@@ -45,6 +46,11 @@ export function Table({ setup, restored, prefs, onLeave, onChangeSetup }: TableP
           bots={game.bots}
           actions={
             <>
+              {game.hintsUsed > 0 && (
+                <p className="w-full text-center text-sm text-text-muted">
+                  You used {game.hintsUsed} {game.hintsUsed === 1 ? 'hint' : 'hints'} this match.
+                </p>
+              )}
               <Button variant="primary" size="lg" onClick={solo.restart}>
                 Play again
               </Button>

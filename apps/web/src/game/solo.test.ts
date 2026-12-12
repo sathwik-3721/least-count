@@ -5,6 +5,7 @@ import {
   getPlayerView,
   isMatchingDrop,
   seedRng,
+  type Action,
   type RuleConfig,
 } from '@least-count/engine';
 import { dealAnimationMs, formatLogEntry } from '@least-count/protocol';
@@ -19,6 +20,7 @@ import {
   isHumanOut,
   nextBotStep,
   settleBots,
+  soloHint,
   startNextRound,
   startSoloGame,
   type SoloGame,
@@ -201,5 +203,32 @@ describe('whole matches', () => {
       game = finishMatchInstantly(game, 0);
     }
     expect(game.state.phase).toBe('MATCH_END');
+  });
+});
+
+describe('soloHint', () => {
+  const apply = (game: SoloGame, action: Action) => {
+    const result = applySoloAction(game, action, 0);
+    if (!result.ok) throw new Error(result.error.message);
+    return result.game;
+  };
+
+  it("only answers on the human's move, counts each hint and leaves the bots' RNG alone", () => {
+    const start = startSoloGame(setup(), 7, 0);
+    const first = soloHint(start)!;
+    expect(first.game.hintsUsed).toBe(1);
+    expect(first.game.botRng).toEqual(start.botRng);
+
+    // The hint is a move the engine accepts. A drop that isn't a match leaves the draw: the
+    // hint covers that too.
+    let game = apply(first.game, first.action);
+    if (game.state.phase === 'AWAITING_DRAW') {
+      const draw = soloHint(game)!;
+      expect(draw.action.type).toBe('DRAW');
+      expect(draw.game.hintsUsed).toBe(2);
+      game = apply(draw.game, draw.action);
+    }
+    expect(game.state.currentPlayerId).not.toBe(HUMAN_ID);
+    expect(soloHint(game)).toBeNull();
   });
 });

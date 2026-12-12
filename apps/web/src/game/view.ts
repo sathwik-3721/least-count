@@ -3,6 +3,7 @@ import {
   isWild,
   rankKey,
   rankLabel,
+  type Action,
   type Card,
   type PlayerId,
   type PlayerView,
@@ -36,6 +37,27 @@ export function isMatchingSelection(view: PlayerView, cards: readonly Card[]): b
     top !== undefined &&
     rankKey(top.cards[0]!) === rankKey(first)
   );
+}
+
+/** A hint (solo) in words: the cards it picked are selected too, so the text names them. */
+export function hintText(view: PlayerView, action: Action): string | null {
+  const labels = (ids: readonly string[], from: readonly Card[]) =>
+    from
+      .filter((c) => ids.includes(c.id))
+      .map(cardLabel)
+      .join(' ');
+  switch (action.type) {
+    case 'SHOW':
+      return 'Hint: call Show';
+    case 'DROP':
+      return `Hint: drop ${labels(action.cardIds, view.hand)}`;
+    case 'DRAW':
+      return action.source === 'closed'
+        ? 'Hint: draw from the closed pile'
+        : `Hint: take ${labels([action.cardId], view.pickableCards)} from the open pile`;
+    default:
+      return null;
+  }
 }
 
 /** What the Drop button says for this selection, and whether it's a matching drop. */

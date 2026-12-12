@@ -139,7 +139,12 @@ export function parseSoloMatch(data: unknown): SoloGame | null {
     return null;
   }
   // Settings may have changed shape since the save: re-validate the setup like a fresh load.
-  return { ...game, setup: parseSetup(game.setup) };
+  return {
+    ...game,
+    setup: parseSetup(game.setup),
+    // Saves from before hints existed.
+    hintsUsed: typeof game.hintsUsed === 'number' ? game.hintsUsed : 0,
+  };
 }
 
 export const loadSoloMatch = () => parseSoloMatch(read(SOLO_MATCH_KEY, 'session'));

@@ -51,6 +51,11 @@ describe('parseSoloMatch', () => {
     expect(restored).toEqual(moved.game);
   });
 
+  it('resumes a save from before hints existed with no hints used', () => {
+    const { hintsUsed: _, ...old } = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
+    expect(parseSoloMatch(throughJson({ v: 2, game: old }))?.hintsUsed).toBe(0);
+  });
+
   it('rejects anything that is not a save from this version', () => {
     const game = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
     expect(parseSoloMatch(null)).toBeNull();
