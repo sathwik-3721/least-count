@@ -17,6 +17,7 @@ import {
 } from '@least-count/protocol';
 import { REACTION_NAMES } from '../../game/reactions';
 import type { TableOrientation, TableTheme } from '../../game/storage';
+import { useGameFeedback } from '../../game/useGameFeedback';
 import { useOrientationLock } from '../../game/useOrientationLock';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
 import {
@@ -38,6 +39,7 @@ import {
   Pill,
   RotateIcon,
 } from '../../ui';
+import { SoundToggle } from '../SoundToggle';
 import { DealAnimation } from './DealAnimation';
 import { Piles } from './Piles';
 import { PlayerArea } from './PlayerArea';
@@ -92,6 +94,8 @@ export interface TableViewProps {
   onLeave: () => void;
   /** Shown instead of the table once the match is over and the player asks for results. */
   matchEnd: ReactNode;
+  /** Game sounds and vibration, with a toggle in the header. Leave out for silence. */
+  sound?: { on: boolean; onChange: (on: boolean) => void } | undefined;
   /** Online only. Leave out and there's no React button. */
   reactions?: TableReactions | undefined;
 }
@@ -167,6 +171,14 @@ export function TableView(props: TableViewProps) {
   const turnFraction =
     playing && timerSeconds > 0 ? fractionLeft(props.turnStartedAt, timerSeconds, now) : null;
 
+  useGameFeedback({
+    on: props.sound?.on ?? false,
+    log,
+    you: view.you,
+    yourTurn,
+    secondsLeft: yourTurn ? turnSecondsLeft : null,
+  });
+
   const handDrag = useHandDrag(liveSelected, dropZone, (cards) => {
     props.clearError();
     void Promise.resolve(act({ type: 'DROP', cardIds: cards.map((c) => c.id) })).then((ok) => {
@@ -235,6 +247,13 @@ export function TableView(props: TableViewProps) {
             <span className="numeric mr-2 font-semibold text-text">Round {view.roundNumber}</span>
             <LatestMove id={latest?.id} text={latestText} className="hidden sm:inline" />
           </p>
+          {props.sound && (
+            <SoundToggle
+              on={props.sound.on}
+              onChange={props.sound.onChange}
+              className="max-sm:px-2"
+            />
+          )}
           {props.reactions && (
             <ReactionTray
               onReact={props.reactions.onReact}

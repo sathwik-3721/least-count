@@ -29,6 +29,8 @@ export interface Prefs {
   readonly tableTheme: TableTheme;
   /** Online: hide other players' emoji reactions (your own still show). */
   readonly muteReactions: boolean;
+  /** Game sounds and vibration. On unless turned off. */
+  readonly sound: boolean;
   /** Locks the screen this way at the table where the browser allows it, or asks to turn. */
   readonly orientation: TableOrientation;
 }
@@ -43,6 +45,7 @@ export const DEFAULT_PREFS: Prefs = {
   fourColor: false,
   tableTheme: 'felt',
   muteReactions: false,
+  sound: true,
   orientation: 'auto',
 };
 
@@ -101,6 +104,7 @@ export function parsePrefs(data: unknown): Prefs {
       ? (d.tableTheme as TableTheme)
       : DEFAULT_PREFS.tableTheme,
     muteReactions: d.muteReactions === true,
+    sound: d.sound !== false,
     orientation: TABLE_ORIENTATIONS.includes(d.orientation as TableOrientation)
       ? (d.orientation as TableOrientation)
       : DEFAULT_PREFS.orientation,

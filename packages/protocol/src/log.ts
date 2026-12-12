@@ -17,6 +17,9 @@ import {
 
 export type LogTone = 'neutral' | 'match' | 'show' | 'danger' | 'round';
 
+/** What kind of moment an entry is, for sounds. Set where the entry is written, never parsed from text. */
+export type LogCue = 'drop' | 'match' | 'draw' | 'show' | 'badShow' | 'win';
+
 export interface LogEntry {
   readonly id: number;
   readonly tone: LogTone;
@@ -29,6 +32,7 @@ export interface LogEntry {
    * other player's copy of the log.
    */
   readonly privateText?: string;
+  readonly cue?: LogCue;
 }
 
 export type NewLogEntry = Omit<LogEntry, 'id'>;
@@ -74,8 +78,8 @@ export function roundDealtEntry(state: GameState): NewLogEntry {
 /** What an action did, as log entries. `before` and `after` are the states around it. */
 export function describeAction(before: GameState, action: Action, after: GameState): NewLogEntry[] {
   const entries: NewLogEntry[] = [];
-  const add = (actorId: PlayerId | null, text: string, tone: LogTone = 'neutral') =>
-    entries.push({ actorId, text, tone });
+  const add = (actorId: PlayerId | null, text: string, tone: LogTone = 'neutral', cue?: LogCue) =>
+    entries.push({ actorId, text, tone, ...(cue ? { cue } : {}) });
 
   switch (action.type) {
     case 'SHOW':
@@ -96,6 +100,7 @@ export function describeAction(before: GameState, action: Action, after: GameSta
         action.playerId,
         `dropped ${labels(dropped)}${matched ? ': a match, no draw' : ''}`,
         matched ? 'match' : 'neutral',
+        matched ? 'match' : 'drop',
       );
       break;
     }
@@ -104,12 +109,18 @@ export function describeAction(before: GameState, action: Action, after: GameSta
         const card = before.round.openPile
           .flatMap((g) => g.cards)
           .find((c) => c.id === action.cardId);
-        add(action.playerId, `took ${card ? cardLabel(card) : 'a card'} from the open pile`);
+        add(
+          action.playerId,
+          `took ${card ? cardLabel(card) : 'a card'} from the open pile`,
+          'neutral',
+          'draw',
+        );
       } else {
         const drawn = getPlayer(after, action.playerId).hand.at(-1);
         entries.push({
           actorId: action.playerId,
           tone: 'neutral',
+          cue: 'draw',
           text: 'drew from the closed pile',
           ...(drawn ? { privateText: `drew ${cardLabel(drawn)}` } : {}),
         });
@@ -138,7 +149,7 @@ export function describeAction(before: GameState, action: Action, after: GameSta
     }
   }
   if (after.phase === 'MATCH_END' && before.phase !== 'MATCH_END' && after.winnerId) {
-    add(after.winnerId, 'won the match!', 'show');
+    add(after.winnerId, 'won the match!', 'show', 'win');
   }
   return entries;
 }
@@ -147,10 +158,16 @@ function showEntry(after: GameState, callerId: PlayerId): NewLogEntry {
   const result = after.lastRoundResult!;
   const caller = result.players.find((p) => p.playerId === callerId)!;
   return result.outcome === 'good'
-    ? { actorId: callerId, tone: 'show', text: `called Show with ${caller.handTotal}: Good Show` }
+    ? {
+        actorId: callerId,
+        tone: 'show',
+        cue: 'show',
+        text: `called Show with ${caller.handTotal}: Good Show`,
+      }
     : {
         actorId: callerId,
         tone: 'danger',
+        cue: 'badShow',
         text: `called Show with ${caller.handTotal}: Bad Show, +${caller.points}`,
       };
 }

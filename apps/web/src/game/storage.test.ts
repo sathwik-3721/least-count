@@ -13,8 +13,15 @@ describe('parsePrefs', () => {
       fourColor: true,
       tableTheme: 'felt',
       muteReactions: false,
+      sound: true,
       orientation: 'auto',
     });
+  });
+
+  it('keeps sound on unless it was turned off', () => {
+    expect(parsePrefs({}).sound).toBe(true);
+    expect(parsePrefs({ sound: false }).sound).toBe(false);
+    expect(parsePrefs({ sound: 'off' }).sound).toBe(true);
   });
 
   it("keeps the reactions mute, off unless it's exactly true", () => {
