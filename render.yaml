@@ -1,6 +1,6 @@
 # Render Blueprint (New → Blueprint → this repo). One free web service runs the game server and
 # serves the built web app from the same origin, so there's no CORS and no build-time server URL.
-# Every push to main deploys.
+# A push to main deploys once its GitHub checks pass (.github/workflows/ci.yml).
 services:
   - type: web
     name: least-count-server
@@ -8,7 +8,7 @@ services:
     plan: free
     region: singapore
     branch: main
-    autoDeploy: true
+    autoDeployTrigger: checksPass
     buildCommand: npm ci && npm run build -w @least-count/web -w @least-count/server
     startCommand: npm start -w @least-count/server
     healthCheckPath: /health
