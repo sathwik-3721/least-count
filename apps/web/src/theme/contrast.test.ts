@@ -6,8 +6,8 @@ const colors = parseThemeColors(css);
 
 describe('theme tokens', () => {
   it('parses the @theme colors', () => {
-    expect(colors.bg).toBe('#0d1210');
-    expect(colors.primary).toBe('#f2b544');
+    expect(colors.bg).toBe('#0b1110');
+    expect(colors.primary).toBe('#e8b65a');
   });
 
   it('computes WCAG contrast ratios', () => {

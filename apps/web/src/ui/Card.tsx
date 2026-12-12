@@ -1,7 +1,9 @@
-import { useId, type ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { rankLabel, type Card as CardData, type Rank } from '@least-count/engine';
 import { cardAccessibleName, suitFill } from './cardText';
 import { SuitShape } from './suits';
+import { CardBack } from './CardBack';
+import { CardBackContext, type CardBackStyle } from './cardBackStyle';
 
 /** `fluid` sets no width, so the caller's className can (e.g. responsive widths). */
 export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'fluid';
@@ -19,6 +21,8 @@ export interface CardProps {
   /** Clubs green and diamonds blue (a per-player setting). */
   fourColor?: boolean;
   size?: CardSize;
+  /** The back design; defaults to the player's choice (CardBackContext). */
+  back?: CardBackStyle | undefined;
   className?: string;
 }
 
@@ -42,8 +46,10 @@ export function Card({
   lift = true,
   fourColor = false,
   size = 'md',
+  back,
   className = '',
 }: CardProps) {
+  const chosenBack = useContext(CardBackContext);
   const showBack = faceDown || !card;
   const glow = selected
     ? 'shadow-glow-valid'
@@ -58,7 +64,11 @@ export function Card({
       aria-label={cardAccessibleName(showBack ? undefined : card, wild)}
       className={`aspect-[5/7] h-auto shrink-0 rounded-[8%/5.7%] transition-[transform,box-shadow] duration-150 ease-out ${SIZES[size]} ${glow} ${selected && lift ? '-translate-y-3' : ''} ${className}`}
     >
-      {showBack ? <CardBack /> : <CardFace card={card} wild={wild} fourColor={fourColor} />}
+      {showBack ? (
+        <CardBack style={back ?? chosenBack} />
+      ) : (
+        <CardFace card={card} wild={wild} fourColor={fourColor} />
+      )}
     </svg>
   );
 }
@@ -201,70 +211,5 @@ function WildBadge() {
         fill="var(--color-on-joker)"
       />
     </g>
-  );
-}
-
-function CardBack() {
-  // useId gives each card its own pattern id; strip characters that break url(#…).
-  const id = `back-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  return (
-    <>
-      <defs>
-        <pattern
-          id={id}
-          width="10"
-          height="10"
-          patternUnits="userSpaceOnUse"
-          patternTransform="rotate(45)"
-        >
-          <path
-            d="M0 5h10M5 0v10"
-            stroke="var(--color-card-back-line)"
-            strokeWidth="0.8"
-            opacity="0.35"
-          />
-        </pattern>
-      </defs>
-      <rect
-        x="0.5"
-        y="0.5"
-        width="99"
-        height="139"
-        rx="8"
-        fill="var(--color-card-face)"
-        stroke="var(--color-card-edge)"
-      />
-      <rect x="6" y="6" width="88" height="128" rx="5" fill="var(--color-card-back)" />
-      <rect x="6" y="6" width="88" height="128" rx="5" fill={`url(#${id})`} />
-      <rect
-        x="11"
-        y="11"
-        width="78"
-        height="118"
-        rx="3"
-        fill="none"
-        stroke="var(--color-card-back-line)"
-        strokeWidth="1.2"
-        opacity="0.8"
-      />
-      <g transform="translate(50 70)">
-        <path
-          d="M0-16 13 0 0 16-13 0z"
-          fill="var(--color-card-back)"
-          stroke="var(--color-card-back-line)"
-          strokeWidth="1.5"
-        />
-        <text
-          y="4"
-          textAnchor="middle"
-          className="font-card"
-          fontWeight={700}
-          fontSize="11"
-          fill="var(--color-card-back-line)"
-        >
-          LC
-        </text>
-      </g>
-    </>
   );
 }

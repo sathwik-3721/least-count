@@ -15,6 +15,7 @@ import { Home } from './screens/Home';
 import { Online } from './screens/online/Online';
 import { SoloSetup } from './screens/SoloSetup';
 import { Table } from './screens/table/Table';
+import { CardBackContext } from './ui';
 
 // Loaded on demand so the design-system page never weighs down the game bundle.
 const Preview = lazy(() => import('./preview/Preview'));
@@ -143,5 +144,9 @@ export function App() {
   }
 
   // reducedMotion="user": Framer Motion skips movement when the OS asks for reduced motion.
-  return <MotionConfig reducedMotion="user">{content}</MotionConfig>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <CardBackContext value={prefs.cardBack}>{content}</CardBackContext>
+    </MotionConfig>
+  );
 }

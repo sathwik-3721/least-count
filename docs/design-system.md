@@ -10,7 +10,9 @@ Every color and font is a variable in the `@theme static` block of `apps/web/src
 - `static` keeps every variable in the output, because SVG attributes use them through `var()`.
 - Custom utilities include `felt` (the table cloth), `felt-rail` (its padded edge), `lounge` (the menu background), `glass` (translucent panels), `numeric` (tabular numbers), `scroll-fade`, and `pt-safe` / `pb-safe` / `px-safe` for notches and home bars.
 
-**Themes:** menus and the lobby use the **lounge** look (a dim club room). The table is green **felt**, or the **VIP Lounge** cloth when chosen in "Your display".
+**Palette:** "Emerald Royale": near-black green background, emerald felt, champagne-gold accents used sparingly. The danger red is `#f77d73` (a touch lighter than the brief's `#f06a61`, which is only 4.0:1 on the felt).
+
+**Themes:** menus, the lobby and the match-end screen use the **lounge** look (a dim emerald club room). The table is green **felt**, or the **VIP Lounge** cloth when chosen in "Your display".
 
 ## Fonts
 
@@ -29,7 +31,10 @@ All self-hosted, so the app works offline: **Inter** (text), **Bricolage Grotesq
 
 | Component | Notes |
 |---|---|
-| `Card` | A 100×140 SVG, purely visual (wrap it in a button to make it pickable). Props: `faceDown`, `wild`, `selected`, `fourColor`, `size` |
+| `Card` | A 100×140 SVG, purely visual (wrap it in a button to make it pickable). Props: `faceDown`, `wild`, `selected`, `fourColor`, `size`, `back` |
+| `CardBack` | Three backs (Emerald Royale, Midnight Gold, Royal Burgundy) as inline SVG. Face-down cards read the player's choice from `CardBackContext` (provided in `App.tsx` from `Prefs.cardBack`); the picker is in Your display |
+| `Avatar`, `AvatarPicker` | 12 illustrated avatars (one SVG drawing, looks in `avatars.ts`; the index is what's saved and sent). `active` adds the gold turn ring, `bot` a robot badge |
+| `Trophy` | The match-end cup |
 | `Button` | Variants `primary`, `secondary`, `ghost`, `danger`; sizes `md`, `lg` |
 | `Panel` | A surface; `glass` for the lounge screens |
 | `Pill`, `StatusDot` | Small labels; a status light that always carries a label |

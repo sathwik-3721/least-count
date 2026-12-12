@@ -5,9 +5,12 @@ import { CONTRAST_PAIRS, contrastRatio, parseThemeColors } from '../theme/contra
 import {
   AlertIcon,
   AnimatedNumber,
+  Avatar,
   BotIcon,
   Button,
   Card,
+  CARD_BACK_NAMES,
+  CARD_BACKS,
   CheckIcon,
   ClockIcon,
   CrownIcon,
@@ -21,6 +24,8 @@ import {
   ThinkingDots,
   TimerRing,
 } from '../ui';
+import { AVATARS } from '../ui/avatars';
+import { Trophy } from '../ui/Trophy';
 
 /** Design-system preview (open #/preview). Renders every token and component in every state. */
 export default function Preview() {
@@ -43,7 +48,7 @@ export default function Preview() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-4xl sm:text-5xl">Least Count</h1>
-          <p className="text-text-muted">Design system preview: “Midnight Club Felt”</p>
+          <p className="text-text-muted">Design system preview: “Emerald Royale”</p>
         </div>
         <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-panel-border bg-panel px-4">
           <input
@@ -82,6 +87,25 @@ export default function Preview() {
             </div>
           </Labeled>
         </Row>
+      </Section>
+
+      <Section title="Card backs, avatars and trophy">
+        <div className="flex flex-wrap items-end gap-4">
+          {CARD_BACKS.map((back) => (
+            <figure key={back} className="flex flex-col items-center gap-1 text-xs text-text-muted">
+              <Card faceDown back={back} size="lg" />
+              {CARD_BACK_NAMES[back]}
+            </figure>
+          ))}
+          <Trophy className="w-20" />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {AVATARS.map((look, i) => (
+            <Avatar key={look.name} index={i} label={look.name} className="size-12" />
+          ))}
+          <Avatar index={0} active className="size-12" label="Active" />
+          <Avatar index={4} bot className="size-12" label="Bot" />
+        </div>
       </Section>
 
       <Section title="On the felt">

@@ -5,7 +5,7 @@ import { BOT_NAMES } from '@least-count/protocol';
 import type { SoloSetup as Setup } from '../game/solo';
 import { RULE_FIELDS } from '../game/rules';
 import type { Prefs } from '../game/storage';
-import { BotIcon, Button, CloseIcon, Panel, Segmented } from '../ui';
+import { AvatarPicker, BotIcon, Button, CloseIcon, Panel, Segmented } from '../ui';
 import { DisplayPrefs } from './DisplayPrefs';
 
 const LEVEL_LABELS: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -45,6 +45,10 @@ export function SoloSetup({ initial, prefs, onPrefsChange, onStart, onBack }: So
         }}
       >
         <Panel glass className="flex flex-col gap-2">
+          <AvatarPicker
+            value={prefs.avatar}
+            onChange={(avatar) => onPrefsChange({ ...prefs, avatar })}
+          />
           <label htmlFor="player-name" className="text-sm text-text-muted">
             Your name
           </label>

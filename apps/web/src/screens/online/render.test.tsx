@@ -38,11 +38,28 @@ const online = {
 } as unknown as Online;
 
 const seats: RoomView['seats'] = [
-  { id: 'a', name: 'Asha', kind: 'human', botLevel: null, connected: true, botControlled: false },
-  { id: 'b', name: 'Ravi', kind: 'human', botLevel: null, connected: false, botControlled: false },
+  {
+    id: 'a',
+    name: 'Asha',
+    avatar: 1,
+    kind: 'human',
+    botLevel: null,
+    connected: true,
+    botControlled: false,
+  },
+  {
+    id: 'b',
+    name: 'Ravi',
+    avatar: 1,
+    kind: 'human',
+    botLevel: null,
+    connected: false,
+    botControlled: false,
+  },
   {
     id: 'c',
     name: 'Lakshmi',
+    avatar: 2,
     kind: 'bot',
     botLevel: 'hard',
     connected: true,
@@ -72,6 +89,8 @@ describe('online screens', () => {
   it('renders the join form with an invite code and a removal notice', () => {
     const html = renderToStaticMarkup(
       <OnlineEntry
+        avatar={0}
+        onAvatarChange={() => {}}
         initialName="Asha"
         initialCode="K7QXP"
         removed="kicked"
@@ -91,6 +110,8 @@ describe('online screens', () => {
     const code = inviteCodeFromLocation({ search: '?room=k7qxp', hash: '' });
     const html = renderToStaticMarkup(
       <OnlineEntry
+        avatar={0}
+        onAvatarChange={() => {}}
         initialName=""
         initialCode={code ?? ''}
         removed={null}
@@ -106,6 +127,8 @@ describe('online screens', () => {
   it('while the server wakes up, says so and offers bots meanwhile', () => {
     const html = renderToStaticMarkup(
       <OnlineEntry
+        avatar={0}
+        onAvatarChange={() => {}}
         initialName=""
         initialCode=""
         removed={null}

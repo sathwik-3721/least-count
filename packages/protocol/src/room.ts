@@ -63,6 +63,15 @@ export function dealAnimationMs(cards: number): number {
 /** Bot seat names, used in order. */
 export const BOT_NAMES = ['Ravi', 'Lakshmi', 'Srinu', 'Padma', 'Venkat', 'Anjali', 'Kiran'];
 
+/** Players pick one of this many avatars (drawn by the web app); bots get the first free one. */
+export const AVATAR_COUNT = 12;
+
+/** The lowest avatar nobody in `taken` has, so bots never look like each other or you. */
+export function freeAvatar(taken: readonly number[]): number {
+  for (let i = 0; i < AVATAR_COUNT; i++) if (!taken.includes(i)) return i;
+  return taken.length % AVATAR_COUNT;
+}
+
 /** The quick reactions a player can send at the table. Anything else is refused. */
 export const REACTIONS = ['👍', '😂', '😮', '😬', '🔥', '👏'] as const;
 export type Reaction = (typeof REACTIONS)[number];
@@ -97,6 +106,8 @@ export interface SeatView {
   readonly id: PlayerId;
   readonly name: string;
   readonly kind: 'human' | 'bot';
+  /** Which avatar to draw, 0 to AVATAR_COUNT - 1. */
+  readonly avatar: number;
   /** Set for bots. */
   readonly botLevel: BotLevel | null;
   readonly connected: boolean;
@@ -149,8 +160,14 @@ type Reply<T extends object = object> = (result: Ack<T>) => void;
 
 export interface ClientToServerEvents {
   /** `token` is a secret the browser keeps for this tab, so a refresh can reclaim the seat. */
-  'room:create': (p: { name: string; token: string }, reply: Reply<{ code: string }>) => void;
-  'room:join': (p: { code: string; name: string; token: string }, reply: Reply) => void;
+  'room:create': (
+    p: { name: string; token: string; avatar?: number },
+    reply: Reply<{ code: string }>,
+  ) => void;
+  'room:join': (
+    p: { code: string; name: string; token: string; avatar?: number },
+    reply: Reply,
+  ) => void;
   /** Reclaim your seat after a refresh or a dropped connection. */
   'room:resume': (p: { code: string; token: string }, reply: Reply) => void;
   'room:leave': (reply: Reply) => void;

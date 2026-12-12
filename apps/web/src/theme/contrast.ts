@@ -76,7 +76,11 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   ...text('suit-club-4c', ['card-face'], 'four-color clubs'),
   ...text('suit-diamond-4c', ['card-face'], 'four-color diamonds'),
   ...text('joker-ink', ['card-face'], 'printed joker ink'),
-  ...ui('card-back-line', ['card-back'], 'card back pattern and emblem'),
+  ...ui(
+    'back-line',
+    ['back-emerald', 'back-midnight', 'back-burgundy'],
+    'card back pattern and emblem',
+  ),
   ...ui('card-face', SURFACES, 'card edge against the table'),
   ...text('gold', ['lounge', 'glass', 'vip', 'vip-edge'], 'lounge title rule and accents'),
   ...ui('vip-ring', ['vip-edge'], 'VIP Lounge table rail'),

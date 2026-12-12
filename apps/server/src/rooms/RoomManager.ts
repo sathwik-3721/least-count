@@ -18,7 +18,7 @@ export class RoomManager {
 
   constructor(private readonly deps: RoomManagerDeps) {}
 
-  create(host: { token: string; name: string }): Room {
+  create(host: { token: string; name: string; avatar?: number }): Room {
     if (this.rooms.size >= MAX_ROOMS) throw new RoomError('The server is full, try again later');
     let code: string;
     do {

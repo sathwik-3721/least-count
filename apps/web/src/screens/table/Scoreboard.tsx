@@ -9,6 +9,8 @@ import { ScoreHistory } from './ScoreHistory';
 export interface ScoreboardProps {
   view: PlayerView;
   log: readonly LogEntry[];
+  /** Each player's avatar, for the Scores table. */
+  avatars?: Readonly<Record<string, number>> | undefined;
   /**
    * `drawer`: fills a fixed-height column (desktop). Scores and House rules always show, and
    * Moves takes whatever height is left, scrolling inside itself.
@@ -18,7 +20,7 @@ export interface ScoreboardProps {
 }
 
 /** Scores, the recent-moves log and the house rules. A drawer on desktop, a modal on mobile. */
-export function Scoreboard({ view, log, layout = 'sheet' }: ScoreboardProps) {
+export function Scoreboard({ view, log, layout = 'sheet', avatars }: ScoreboardProps) {
   const limit = view.config.eliminationScore;
   const drawer = layout === 'drawer';
 
@@ -30,7 +32,7 @@ export function Scoreboard({ view, log, layout = 'sheet' }: ScoreboardProps) {
           Scores{' '}
           <span className="numeric text-sm font-normal text-text-muted">· out at {limit}</span>
         </h3>
-        <ScoreHistory view={view} />
+        <ScoreHistory view={view} avatars={avatars} />
       </section>
 
       <section className={`flex flex-col gap-2 ${drawer ? 'min-h-24 flex-1' : ''}`}>

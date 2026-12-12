@@ -23,7 +23,9 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
 
   const botLevels: Record<PlayerId, BotLevel> = {};
   const seatNotes: Record<PlayerId, 'offline' | 'standIn'> = {};
+  const avatars: Record<PlayerId, number> = {};
   for (const seat of room.seats) {
+    avatars[seat.id] = seat.avatar;
     if (seat.kind === 'bot' && seat.botLevel) botLevels[seat.id] = seat.botLevel;
     if (seat.botControlled) seatNotes[seat.id] = 'standIn';
     else if (!seat.connected) seatNotes[seat.id] = 'offline';
@@ -51,6 +53,7 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
       orientation={prefs.orientation}
       sound={{ on: prefs.sound, onChange: (sound) => onPrefsChange({ ...prefs, sound }) }}
       botLevels={botLevels}
+      avatars={avatars}
       seatNotes={seatNotes}
       // The server says how long ago the turn began; count from there on this device's clock.
       turnStartedAt={online.receivedAt - room.turnElapsedMs}
@@ -72,6 +75,7 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
         <MatchEnd
           view={game}
           bots={botLevels}
+          avatars={avatars}
           actions={
             <>
               {isHost ? (

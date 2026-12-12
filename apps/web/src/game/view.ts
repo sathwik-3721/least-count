@@ -9,7 +9,7 @@ import {
   type PlayerView,
   type PublicPlayer,
 } from '@least-count/engine';
-import { formatLogEntry, type LogEntry } from '@least-count/protocol';
+import { formatLogEntry, freeAvatar, type LogEntry } from '@least-count/protocol';
 
 /** Small read-only helpers over a PlayerView, for the table UI. */
 
@@ -184,4 +184,22 @@ export function scoreHistory(view: PlayerView): { rounds: number[]; rows: ScoreR
       }),
     })),
   };
+}
+
+/**
+ * Solo avatars: yours from your preferences, then each bot takes the lowest one still free, in
+ * seat order. Worked out from the seats, so a refreshed match shows the same faces.
+ */
+export function soloAvatars(
+  players: readonly { readonly id: PlayerId }[],
+  you: PlayerId,
+  yours: number,
+): Record<PlayerId, number> {
+  const taken = [yours];
+  const avatars: Record<PlayerId, number> = {};
+  for (const p of players) {
+    if (p.id === you) avatars[p.id] = yours;
+    else taken.push((avatars[p.id] = freeAvatar(taken)));
+  }
+  return avatars;
 }

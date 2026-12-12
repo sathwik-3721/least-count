@@ -15,7 +15,18 @@ describe('parsePrefs', () => {
       muteReactions: false,
       sound: true,
       orientation: 'auto',
+      avatar: 0,
+      cardBack: 'emerald',
     });
+  });
+
+  it('keeps a valid avatar and card back, and drops anything else', () => {
+    expect(parsePrefs({ avatar: 11, cardBack: 'burgundy' })).toMatchObject({
+      avatar: 11,
+      cardBack: 'burgundy',
+    });
+    for (const avatar of [12, -1, 2.5, '3', null]) expect(parsePrefs({ avatar }).avatar).toBe(0);
+    expect(parsePrefs({ cardBack: 'neon' }).cardBack).toBe('emerald');
   });
 
   it('keeps sound on unless it was turned off', () => {

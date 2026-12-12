@@ -9,6 +9,7 @@ import {
   parseCode,
   parseLevel,
   parseName,
+  parseAvatar,
   parsePlayerId,
   parseReaction,
   parseToken,
@@ -142,7 +143,7 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
         const token = parseToken(p?.token);
         const name = parseName(p?.name);
         standUp();
-        const room = manager.create({ token, name });
+        const room = manager.create({ token, name, avatar: parseAvatar(p?.avatar) });
         sit(room, room.hostId);
         return { code: room.code };
       }),
@@ -155,7 +156,7 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
         const token = parseToken(p?.token);
         const room = manager.require(parseCode(p?.code));
         if (socket.data.code !== room.code) standUp();
-        sit(room, room.join(token, parseName(p?.name)));
+        sit(room, room.join(token, parseName(p?.name), parseAvatar(p?.avatar)));
       }),
     );
 

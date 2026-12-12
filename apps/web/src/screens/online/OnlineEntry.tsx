@@ -5,7 +5,7 @@ import {
   type Ack,
   type RemovedReason,
 } from '@least-count/protocol';
-import { AlertIcon, Button, Panel, Pill, Spinner, StatusDot } from '../../ui';
+import { AlertIcon, AvatarPicker, Button, Panel, Pill, Spinner, StatusDot } from '../../ui';
 import { ServerWaking } from './ServerWaking';
 
 export interface OnlineEntryProps {
@@ -14,6 +14,9 @@ export interface OnlineEntryProps {
   initialCode: string;
   removed: RemovedReason | null;
   connected: boolean;
+  /** Your avatar (saved in preferences), sent when you create or join. */
+  avatar: number;
+  onAvatarChange: (avatar: number) => void;
   onCreate: (name: string) => Promise<Ack>;
   onJoin: (code: string, name: string) => Promise<Ack>;
   onBack: () => void;
@@ -33,6 +36,8 @@ export function OnlineEntry({
   initialCode,
   removed,
   connected,
+  avatar,
+  onAvatarChange,
   onCreate,
   onJoin,
   onBack,
@@ -76,6 +81,7 @@ export function OnlineEntry({
       {!connected && <ServerWaking onPlayBots={onPlayBots} />}
 
       <Panel glass className="flex flex-col gap-2">
+        <AvatarPicker value={avatar} onChange={onAvatarChange} />
         <label htmlFor="online-name" className="text-sm text-text-muted">
           Your name
         </label>

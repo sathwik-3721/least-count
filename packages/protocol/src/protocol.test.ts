@@ -8,6 +8,8 @@ import {
 } from '@least-count/engine';
 import {
   appendLog,
+  AVATAR_COUNT,
+  freeAvatar,
   cleanName,
   describeAction,
   formatLogEntry,
@@ -103,5 +105,14 @@ describe('move log', () => {
     expect(log).toHaveLength(LOG_LIMIT);
     expect(log.at(-1)!.text).toBe(`e${LOG_LIMIT + 9}`);
     expect(log.at(-1)!.id).toBe(LOG_LIMIT + 10);
+  });
+});
+
+describe('freeAvatar', () => {
+  it('gives the lowest avatar nobody has, and wraps once all are taken', () => {
+    expect(freeAvatar([])).toBe(0);
+    expect(freeAvatar([0, 2, 1, 4])).toBe(3);
+    const all = Array.from({ length: AVATAR_COUNT }, (_, i) => i);
+    expect(freeAvatar(all)).toBe(0);
   });
 });

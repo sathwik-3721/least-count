@@ -15,7 +15,7 @@ import { DisplayPrefs } from '../DisplayPrefs';
 import type { Online } from '../../net/useOnline';
 import {
   AlertIcon,
-  BotIcon,
+  Avatar,
   Button,
   CheckIcon,
   CloseIcon,
@@ -23,6 +23,7 @@ import {
   Panel,
   Pill,
   Segmented,
+  StatusDot,
 } from '../../ui';
 
 const LEVEL_LABELS: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
@@ -83,8 +84,9 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
   return (
     <main className="lounge mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="font-mono text-xs tracking-widest text-text-muted uppercase">Room code</p>
+        {/* A ticket: dashed gold edge, so the code reads as the thing to share. */}
+        <div className="rounded-2xl border border-dashed border-gold/60 bg-glass/60 px-5 py-3">
+          <p className="font-mono text-xs tracking-widest text-gold uppercase">Room code</p>
           <p
             className="numeric font-display text-4xl font-extrabold tracking-[0.3em] max-[379px]:text-3xl sm:text-5xl"
             aria-label={`Room code ${room.code.split('').join(' ')}`}
@@ -256,19 +258,16 @@ function SeatRow({
       className="flex flex-wrap items-center gap-2 rounded-xl bg-panel-raised px-3 py-2"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
-        {seat.kind === 'bot' ? (
-          <BotIcon className="shrink-0 text-text-muted" title="Bot" />
-        ) : seatIsHost ? (
-          <CrownIcon className="shrink-0 text-primary" title="Host" />
-        ) : (
-          <span className="size-[1em] shrink-0" />
-        )}
+        <Avatar index={seat.avatar} bot={seat.kind === 'bot'} className="size-9" />
         <span className="truncate">{seat.name}</span>
+        {seatIsHost && <CrownIcon className="shrink-0 text-gold" title="Host" />}
         {you && <span className="text-sm font-normal text-text-muted">(you)</span>}
-        {!seat.connected && (
-          <Pill tone="danger" icon={<AlertIcon />} className="text-xs">
-            Offline
-          </Pill>
+        {seat.kind === 'human' && (
+          <StatusDot
+            tone={seat.connected ? 'ok' : 'down'}
+            label={seat.connected ? 'Ready' : 'Offline'}
+            className="ml-auto shrink-0"
+          />
         )}
       </span>
 

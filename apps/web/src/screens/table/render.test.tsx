@@ -46,6 +46,7 @@ function renderAll(game: SoloGame): string {
       <Seat
         key={p.id}
         player={p}
+        avatar={0}
         level={game.bots[p.id]}
         isTurn={view.currentPlayerId === p.id}
         isDealer={view.dealerId === p.id}
@@ -76,6 +77,7 @@ function renderAll(game: SoloGame): string {
         key="m"
         view={view}
         bots={game.bots}
+        avatars={{}}
         actions={<button type="button">Play again</button>}
       />,
     );
