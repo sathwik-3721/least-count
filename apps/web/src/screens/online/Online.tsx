@@ -52,13 +52,15 @@ export function Online({
         initialCode={inviteCode}
         removed={online.removed}
         connected={online.connection === 'online'}
+        avatar={prefs.avatar}
+        onAvatarChange={(avatar) => onPrefsChange({ ...prefs, avatar })}
         onCreate={(name) => {
           onNameUsed(cleanName(name));
-          return online.create(name);
+          return online.create(name, prefs.avatar);
         }}
         onJoin={(code, name) => {
           onNameUsed(cleanName(name));
-          return online.join(code, name);
+          return online.join(code, name, prefs.avatar);
         }}
         onBack={onExit}
         onPlayBots={onPlayBots}

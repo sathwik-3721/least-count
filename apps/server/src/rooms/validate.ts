@@ -1,5 +1,6 @@
 import { BOT_LEVELS, type BotLevel, type RuleConfig } from '@least-count/engine';
 import {
+  AVATAR_COUNT,
   isReaction,
   normalizeRoomCode,
   type ClientAction,
@@ -36,6 +37,13 @@ export function parseToken(value: unknown): string {
 
 export function parseName(value: unknown): string {
   return string(value ?? '', 200);
+}
+
+/** An avatar index; anything else (old clients included) gets the first avatar. */
+export function parseAvatar(value: unknown): number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) < AVATAR_COUNT
+    ? (value as number)
+    : 0;
 }
 
 export function parseCode(value: unknown): string {

@@ -156,16 +156,16 @@ export function useOnline() {
 
   const actions = {
     create: useCallback(
-      async (name: string) => {
+      async (name: string, avatar: number) => {
         setState((s) => ({ ...s, removed: null }));
-        return request('room:create', { name, token: tabToken() });
+        return request('room:create', { name, token: tabToken(), avatar });
       },
       [request],
     ),
     join: useCallback(
-      async (code: string, name: string) => {
+      async (code: string, name: string, avatar: number) => {
         setState((s) => ({ ...s, removed: null }));
-        return request('room:join', { code, name, token: tabToken() });
+        return request('room:join', { code, name, token: tabToken(), avatar });
       },
       [request],
     ),

@@ -5,6 +5,8 @@ import {
   resolveRuleConfig,
   type BotLevel,
 } from '@least-count/engine';
+import { AVATAR_COUNT } from '@least-count/protocol';
+import { CARD_BACKS, type CardBackStyle } from '../ui/cardBackStyle';
 import { HUMAN_ID, type SoloGame, type SoloSetup } from './solo';
 
 /**
@@ -33,6 +35,10 @@ export interface Prefs {
   readonly sound: boolean;
   /** Locks the screen this way at the table where the browser allows it, or asks to turn. */
   readonly orientation: TableOrientation;
+  /** Your avatar, 0 to AVATAR_COUNT - 1, in solo and online play. */
+  readonly avatar: number;
+  /** The design on the back of every card. */
+  readonly cardBack: CardBackStyle;
 }
 
 export const DEFAULT_SETUP: SoloSetup = {
@@ -47,6 +53,8 @@ export const DEFAULT_PREFS: Prefs = {
   muteReactions: false,
   sound: true,
   orientation: 'auto',
+  avatar: 0,
+  cardBack: 'emerald',
 };
 
 type Store = 'local' | 'session';
@@ -108,6 +116,13 @@ export function parsePrefs(data: unknown): Prefs {
     orientation: TABLE_ORIENTATIONS.includes(d.orientation as TableOrientation)
       ? (d.orientation as TableOrientation)
       : DEFAULT_PREFS.orientation,
+    avatar:
+      Number.isInteger(d.avatar) && (d.avatar as number) >= 0 && (d.avatar as number) < AVATAR_COUNT
+        ? (d.avatar as number)
+        : DEFAULT_PREFS.avatar,
+    cardBack: CARD_BACKS.includes(d.cardBack as CardBackStyle)
+      ? (d.cardBack as CardBackStyle)
+      : DEFAULT_PREFS.cardBack,
   };
 }
 

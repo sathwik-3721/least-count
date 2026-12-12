@@ -35,8 +35,8 @@ Every client request takes an acknowledgement callback and gets back `{ ok: true
 
 | Event | Who | Purpose |
 |---|---|---|
-| `room:create` `{ name, token }` | Anyone | Create a room; the reply carries its `code` |
-| `room:join` `{ code, name, token }` | Anyone | Join, or rejoin with the same token |
+| `room:create` `{ name, token, avatar? }` | Anyone | Create a room; the reply carries its `code` |
+| `room:join` `{ code, name, token, avatar? }` | Anyone | Join, or rejoin with the same token. `avatar` (0–11, default 0) is shown on your seat; bots take the lowest free one |
 | `room:resume` `{ code, token }` | Seated | Reclaim your seat after a refresh or dropped connection |
 | `room:leave` | Seated | Leave the room |
 | `room:update` `{ config?, locked? }` | Host | Change house rules (between games) or lock the room |

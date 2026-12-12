@@ -73,6 +73,8 @@ export interface TableViewProps {
   /** "Your display": hold the table one way on phones, or follow the device (default). */
   orientation?: TableOrientation | undefined;
   botLevels: Readonly<Record<PlayerId, BotLevel>>;
+  /** Each player's avatar (AVATARS index). */
+  avatars: Readonly<Record<PlayerId, number>>;
   /** Online only: seats whose player is offline, or played by a stand-in bot. */
   seatNotes?: Readonly<Record<PlayerId, 'offline' | 'standIn'>>;
   /** When the current turn (or round-end pause) began, on this device's clock. */
@@ -202,6 +204,7 @@ export function TableView(props: TableViewProps) {
     <Seat
       compact={compact}
       player={p}
+      avatar={props.avatars[p.id] ?? 0}
       level={props.botLevels[p.id]}
       isTurn={playing && !dealing && view.currentPlayerId === p.id}
       isDealer={view.dealerId === p.id}
@@ -227,7 +230,7 @@ export function TableView(props: TableViewProps) {
   const latest = log.at(-1);
   const latestText = latest ? logText(view, latest) : '';
   const scoreboard = (layout: 'drawer' | 'sheet') => (
-    <Scoreboard view={view} log={log} layout={layout} />
+    <Scoreboard view={view} log={log} layout={layout} avatars={props.avatars} />
   );
 
   return (

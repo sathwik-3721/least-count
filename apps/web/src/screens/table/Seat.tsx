@@ -3,6 +3,7 @@ import type { ShownReaction } from '../../net/useOnline';
 import {
   AlertIcon,
   AnimatedNumber,
+  Avatar,
   BotIcon,
   Card,
   ClockIcon,
@@ -13,6 +14,8 @@ import { ReactionBubble } from './Reactions';
 
 export interface SeatProps {
   player: PublicPlayer;
+  /** Which avatar to draw (AVATARS index). */
+  avatar: number;
   level: BotLevel | undefined;
   isTurn: boolean;
   isDealer: boolean;
@@ -38,6 +41,7 @@ const LEVEL_SHORT: Record<BotLevel, string> = { easy: 'Easy', medium: 'Med', har
 /** An opponent around the table: who they are, their cards, score and turn state. */
 export function Seat({
   player,
+  avatar,
   level,
   isTurn,
   isDealer,
@@ -65,13 +69,12 @@ export function Seat({
         } ${out ? 'opacity-55' : ''}`}
       >
         <span aria-hidden className="relative grid size-6 shrink-0 place-items-center">
-          <span
-            className={`grid size-6 place-items-center rounded-full font-display text-xs font-extrabold ${
-              isTurn ? 'bg-primary text-on-primary' : 'bg-panel-raised text-text'
-            }`}
-          >
-            {player.name[0]?.toUpperCase()}
-          </span>
+          <Avatar
+            index={avatar}
+            active={isTurn}
+            bot={level !== undefined || note === 'standIn'}
+            className="size-6"
+          />
           {isTurn && timerFraction !== null && (
             <TimerRing
               fraction={timerFraction}
@@ -129,13 +132,12 @@ export function Seat({
     >
       <div className="flex w-full items-center gap-1.5">
         <span aria-hidden className="relative grid size-7 shrink-0 place-items-center">
-          <span
-            className={`grid size-7 place-items-center rounded-full font-display text-sm font-extrabold transition-colors duration-200 ${
-              isTurn ? 'bg-primary text-on-primary' : 'bg-panel-raised text-text'
-            }`}
-          >
-            {player.name[0]?.toUpperCase()}
-          </span>
+          <Avatar
+            index={avatar}
+            active={isTurn}
+            bot={level !== undefined || note === 'standIn'}
+            className="size-7"
+          />
           {isTurn && timerFraction !== null && (
             <TimerRing
               fraction={timerFraction}

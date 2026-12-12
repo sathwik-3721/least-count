@@ -128,10 +128,15 @@ export function Home({
       </motion.div>
 
       <motion.div className="flex max-w-md flex-col gap-3" {...enter(0.3)}>
-        <h1 className="font-serif text-5xl font-semibold tracking-[0.12em] uppercase sm:text-6xl">
+        {/* Ivory into champagne gold: both light, so the title reads the same on any screen. */}
+        <h1 className="bg-linear-to-b from-text from-40% to-gold bg-clip-text font-serif text-5xl font-semibold tracking-[0.12em] text-transparent uppercase sm:text-6xl">
           Least Count
         </h1>
-        <span aria-hidden className="mx-auto h-px w-24 bg-gold" />
+        <span aria-hidden className="mx-auto flex items-center gap-2">
+          <span className="h-px w-12 bg-linear-to-r from-transparent to-gold" />
+          <span className="size-1.5 rotate-45 bg-gold" />
+          <span className="h-px w-12 bg-linear-to-l from-transparent to-gold" />
+        </span>
         <p className="text-lg text-text-muted">
           Get your hand total as low as you can, then call Show.
         </p>

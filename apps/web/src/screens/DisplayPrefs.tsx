@@ -1,5 +1,5 @@
 import type { Prefs, TableOrientation, TableTheme } from '../game/storage';
-import { Panel, Segmented } from '../ui';
+import { Card, CARD_BACK_NAMES, CARD_BACKS, Panel, Segmented } from '../ui';
 
 const TABLE_OPTIONS: { value: TableTheme; label: string }[] = [
   { value: 'felt', label: 'Classic Felt' },
@@ -45,6 +45,32 @@ export function DisplayPrefs({ prefs, onPrefsChange, showReactions = false }: Di
         ]}
         onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
       />
+      <fieldset>
+        <legend className="mb-2 text-sm text-text-muted">Card back</legend>
+        <div className="flex gap-3">
+          {CARD_BACKS.map((back) => (
+            <label
+              key={back}
+              className={`flex flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2 text-xs transition-[border-color,scale] duration-150 ease-out active:scale-97 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-valid ${
+                prefs.cardBack === back
+                  ? 'border-gold text-text'
+                  : 'border-panel-border text-text-muted hover:border-text-muted'
+              }`}
+            >
+              <input
+                type="radio"
+                name="card-back"
+                value={back}
+                checked={prefs.cardBack === back}
+                onChange={() => onPrefsChange({ ...prefs, cardBack: back })}
+                className="sr-only"
+              />
+              <Card faceDown back={back} size="sm" />
+              <span className="text-center font-semibold">{CARD_BACK_NAMES[back]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {showReactions && (
         <Segmented
           label="Other players' emoji reactions"

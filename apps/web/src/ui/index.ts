@@ -1,5 +1,8 @@
+export { Avatar, type AvatarProps } from './Avatar';
+export { AvatarPicker, type AvatarPickerProps } from './AvatarPicker';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardProps, type CardSize } from './Card';
+export { CARD_BACK_NAMES, CARD_BACKS, CardBackContext, type CardBackStyle } from './cardBackStyle';
 export { cardAccessibleName, suitFill, SUIT_NAMES } from './cardText';
 export * from './icons';
 export { Modal, type ModalProps } from './Modal';

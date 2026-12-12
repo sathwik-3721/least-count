@@ -7,7 +7,14 @@ import {
   type PlayerView,
 } from '@least-count/engine';
 import { HUMAN_ID, startSoloGame } from './solo';
-import { dealOrder, dropLabel, sameRankIds, scoreHistory, showNeedsHold } from './view';
+import {
+  dealOrder,
+  dropLabel,
+  sameRankIds,
+  scoreHistory,
+  showNeedsHold,
+  soloAvatars,
+} from './view';
 
 const deck = buildDeck(1);
 const card = (id: string): Card => deck.find((c) => c.id === `0-${id}`)!;
@@ -153,5 +160,12 @@ describe('scoreHistory', () => {
 
   it('is empty before the first Show', () => {
     expect(scoreHistory(base).rounds).toEqual([]);
+  });
+});
+
+describe('soloAvatars', () => {
+  it('gives you your avatar and each bot a different free one, the same every time', () => {
+    const players = [{ id: 'bot1' }, { id: HUMAN_ID }, { id: 'bot2' }];
+    expect(soloAvatars(players, HUMAN_ID, 1)).toEqual({ bot1: 0, [HUMAN_ID]: 1, bot2: 2 });
   });
 });

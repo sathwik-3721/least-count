@@ -22,6 +22,7 @@ import {
   BOT_NAMES,
   cardsDealt,
   cleanName,
+  freeAvatar,
   dealAnimationMs,
   describeAction,
   logFor,
@@ -66,6 +67,7 @@ export interface RoomDeps {
 interface Seat {
   readonly id: PlayerId;
   name: string;
+  avatar: number;
   kind: 'human' | 'bot';
   botLevel: BotLevel | null;
   /** The secret a human's browser presents to reclaim the seat. Null for bots. */
@@ -110,18 +112,18 @@ export class Room {
 
   constructor(
     code: string,
-    host: { token: string; name: string },
+    host: { token: string; name: string; avatar?: number },
     private readonly deps: RoomDeps,
   ) {
     this.code = code;
-    this.hostId = this.addHumanSeat(host.token, host.name).id;
+    this.hostId = this.addHumanSeat(host.token, host.name, host.avatar ?? 0).id;
   }
 
   // -------------------------------------------------------------------------
   // Seats and connections
 
   /** Joins (or rejoins, with the same token) and returns your player id. */
-  join(token: string, name: string): PlayerId {
+  join(token: string, name: string, avatar = 0): PlayerId {
     const existing = this.seatByToken(token);
     if (existing) {
       this.reconnect(existing);
@@ -130,7 +132,7 @@ export class Room {
     if (this.status === 'playing') throw new RoomError('This game has already started');
     if (this.locked) throw new RoomError('This room is locked');
     if (this.seats.length >= MAX_PLAYERS) throw new RoomError('This room is full');
-    const seat = this.addHumanSeat(token, name);
+    const seat = this.addHumanSeat(token, name, avatar);
     this.changed();
     return seat.id;
   }
@@ -189,6 +191,7 @@ export class Room {
     this.seats.push({
       id: this.newId(),
       name,
+      avatar: freeAvatar(this.seats.map((s) => s.avatar)),
       kind: 'bot',
       botLevel: level,
       token: null,
@@ -374,10 +377,11 @@ export class Room {
   // -------------------------------------------------------------------------
   // Internals
 
-  private addHumanSeat(token: string, name: string): Seat {
+  private addHumanSeat(token: string, name: string, avatar: number): Seat {
     const seat: Seat = {
       id: this.newId(),
       name: this.uniqueName(cleanName(name) || `Player ${this.seats.length + 1}`),
+      avatar,
       kind: 'human',
       botLevel: null,
       token,
@@ -602,6 +606,7 @@ function seatView(seat: Seat): SeatView {
   return {
     id: seat.id,
     name: seat.name,
+    avatar: seat.avatar,
     kind: seat.kind,
     botLevel: seat.kind === 'bot' ? seat.botLevel : null,
     connected: seat.connected,

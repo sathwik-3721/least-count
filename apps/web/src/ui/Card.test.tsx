@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Card as CardData } from '@least-count/engine';
 import { Card } from './Card';
 import { cardAccessibleName } from './cardText';
+import { CardBackContext, type CardBackStyle } from './cardBackStyle';
 
 const queenOfHearts: CardData = { kind: 'standard', id: '1-H12', suit: 'H', rank: 12 };
 const tenOfClubs: CardData = { kind: 'standard', id: '1-C10', suit: 'C', rank: 10 };
@@ -59,5 +60,25 @@ describe('<Card>', () => {
     const ids = [...html.matchAll(/<pattern id="([^"]+)"/g)].map((m) => m[1]);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe('card backs', () => {
+  const back = (style?: CardBackStyle) =>
+    renderToStaticMarkup(
+      <CardBackContext value={style ?? 'emerald'}>
+        <Card faceDown />
+      </CardBackContext>,
+    );
+
+  it("draws the player's chosen back, from context", () => {
+    expect(back('emerald')).toContain('var(--color-back-emerald)');
+    expect(back('midnight')).toContain('var(--color-back-midnight)');
+    expect(back('burgundy')).toContain('var(--color-back-burgundy)');
+  });
+
+  it('lets a `back` prop override the context (the picker previews)', () => {
+    const html = renderToStaticMarkup(<Card faceDown back="midnight" />);
+    expect(html).toContain('var(--color-back-midnight)');
   });
 });

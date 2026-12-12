@@ -2,6 +2,7 @@ import { toEngineAction } from '@least-count/protocol';
 import { HUMAN_ID, type SoloGame, type SoloSetup } from '../../game/solo';
 import type { Prefs } from '../../game/storage';
 import { useSoloGame } from '../../game/useSoloGame';
+import { soloAvatars } from '../../game/view';
 import { Button } from '../../ui';
 import { MatchEnd } from '../MatchEnd';
 import { TableView } from './TableView';
@@ -27,6 +28,7 @@ export function Table({
 }: TableProps) {
   const solo = useSoloGame(setup, restored);
   const { game, view } = solo;
+  const avatars = soloAvatars(view.players, HUMAN_ID, prefs.avatar);
 
   return (
     <TableView
@@ -39,6 +41,7 @@ export function Table({
       orientation={prefs.orientation}
       sound={{ on: prefs.sound, onChange: (sound) => onPrefsChange({ ...prefs, sound }) }}
       botLevels={game.bots}
+      avatars={avatars}
       turnStartedAt={solo.turnStartedAt}
       countdownRunning={solo.countdownRunning}
       act={(move) => solo.act(toEngineAction(move, HUMAN_ID))}
@@ -54,6 +57,7 @@ export function Table({
         <MatchEnd
           view={view}
           bots={game.bots}
+          avatars={avatars}
           actions={
             <>
               {game.hintsUsed > 0 && (

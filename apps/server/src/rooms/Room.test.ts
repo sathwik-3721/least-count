@@ -79,6 +79,15 @@ describe('seats', () => {
     expect(room.join(T2, 'Someone else')).toBe(guest); // same tab, same seat
   });
 
+  it('keeps the avatar each player joined with, and gives bots free ones', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B', 5);
+    room.addBot(host, 'easy');
+    room.addBot(host, 'easy');
+    // The host joined without one (an older client): avatar 0. Bots skip 0 and 5.
+    expect(room.view(guest).seats.map((s) => s.avatar)).toEqual([0, 5, 1, 2]);
+  });
+
   it('names blank players by seat', () => {
     const { room } = makeRoom();
     const guest = room.join(T2, '   ');
