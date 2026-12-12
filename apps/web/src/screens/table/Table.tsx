@@ -45,7 +45,8 @@ export function Table({
       error={solo.error?.message ?? null}
       clearError={solo.clearError}
       nextRound={solo.nextRound}
-      hint={solo.hint}
+      // The Hint button is off for now; uncomment to bring it back (issue #32).
+      // hint={solo.hint}
       skipToEnd={solo.skipToEnd}
       leaveWarning="This match will end. A refresh keeps it, but leaving doesn't."
       onLeave={onLeave}

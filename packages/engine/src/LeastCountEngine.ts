@@ -113,6 +113,7 @@ function dealRound(
     currentPlayerId: dealOrder[0]!,
     round,
     lastRoundResult: null,
+    roundHistory: [],
     winnerId: null,
     rngState: rng,
   };
@@ -215,6 +216,21 @@ function show(state: GameState, callerId: PlayerId): ActionResult {
       openJoker: state.round.openJoker,
       players: results,
     },
+    roundHistory: [
+      ...state.roundHistory,
+      {
+        roundNumber: state.round.number,
+        callerId,
+        outcome,
+        players: results.map(({ playerId, points, scoreAfter, eliminated }) => ({
+          playerId,
+          points,
+          scoreAfter,
+          eliminated,
+        })),
+        reentries: [],
+      },
+    ],
   };
 
   // With one player left and nobody able to re-enter, the match is decided now.
@@ -344,6 +360,10 @@ function reenter(state: GameState, playerId: PlayerId): ActionResult {
       status: 'active',
       reentriesUsed: p.reentriesUsed + 1,
     })),
+    // Re-entry happens between rounds: it belongs to the round just finished.
+    roundHistory: state.roundHistory.map((r, i, all) =>
+      i === all.length - 1 ? { ...r, reentries: [...r.reentries, { playerId, score }] } : r,
+    ),
   });
 }
 
@@ -355,6 +375,7 @@ function nextRound(state: GameState): ActionResult {
   return ok({
     ...dealRound(state.players, state.config, dealerId, state.round.number + 1, state.rngState),
     lastRoundResult: state.lastRoundResult,
+    roundHistory: state.roundHistory,
   });
 }
 

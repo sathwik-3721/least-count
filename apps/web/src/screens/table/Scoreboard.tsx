@@ -3,7 +3,8 @@ import type { PlayerView } from '@least-count/engine';
 import type { LogEntry } from '@least-count/protocol';
 import { RULE_FIELDS } from '../../game/rules';
 import { logText } from '../../game/view';
-import { AlertIcon, AnimatedNumber, EASE_OUT } from '../../ui';
+import { EASE_OUT } from '../../ui';
+import { ScoreHistory } from './ScoreHistory';
 
 export interface ScoreboardProps {
   view: PlayerView;
@@ -23,36 +24,13 @@ export function Scoreboard({ view, log, layout = 'sheet' }: ScoreboardProps) {
 
   return (
     <div className={`flex flex-col gap-5 ${drawer ? 'h-full min-h-0' : ''}`}>
+      {/* The round-by-round table is the scoreboard: its Total column is everyone's score. */}
       <section className="flex shrink-0 flex-col gap-2">
         <h3 className="text-lg">
           Scores{' '}
           <span className="numeric text-sm font-normal text-text-muted">· out at {limit}</span>
         </h3>
-        <ul className="flex flex-col gap-2">
-          {view.players.map((p) => {
-            const out = p.status === 'eliminated';
-            const share = Math.min(1, p.score / limit);
-            return (
-              <li key={p.id} className={`flex flex-col gap-1 ${out ? 'opacity-60' : ''}`}>
-                <div className="numeric flex items-center justify-between text-sm">
-                  <span className="font-semibold">
-                    {p.id === view.you ? `${p.name} (you)` : p.name}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    {out && <AlertIcon className="text-danger" title="Out" />}
-                    <AnimatedNumber value={p.score} />
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-bg" aria-hidden>
-                  <div
-                    className={`h-full origin-left rounded-full transition-[transform,background-color] duration-500 ease-out ${share >= 0.8 ? 'bg-danger' : 'bg-primary'}`}
-                    style={{ transform: `scaleX(${share})` }}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <ScoreHistory view={view} />
       </section>
 
       <section className={`flex flex-col gap-2 ${drawer ? 'min-h-24 flex-1' : ''}`}>

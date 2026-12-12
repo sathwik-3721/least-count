@@ -58,6 +58,13 @@ describe('parseSoloMatch', () => {
     expect(restored).toEqual(moved.game);
   });
 
+  it('resumes a save from before the score history with an empty one', () => {
+    const game = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
+    const { roundHistory: _, ...oldState } = game.state;
+    const restored = parseSoloMatch(throughJson({ v: 2, game: { ...game, state: oldState } }));
+    expect(restored?.state.roundHistory).toEqual([]);
+  });
+
   it('resumes a save from before hints existed with no hints used', () => {
     const { hintsUsed: _, ...old } = startSoloGame({ ...setup, bots: [...setup.bots] }, 7, 1000);
     expect(parseSoloMatch(throughJson({ v: 2, game: old }))?.hintsUsed).toBe(0);

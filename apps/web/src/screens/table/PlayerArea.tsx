@@ -17,6 +17,7 @@ import {
   cardAccessibleName,
   CheckIcon,
   EASE_OUT,
+  HintIcon,
   HoldButton,
   SPRING_UI,
   TimerRing,
@@ -230,9 +231,11 @@ export function PlayerArea({
                 variant="ghost"
                 disabled={!yourTurn || !canAct}
                 onClick={onHint}
-                className="text-sm max-sm:px-2 sm:text-base"
+                aria-label="Hint"
+                title="Hint"
+                className="text-xl max-sm:px-2"
               >
-                Hint
+                <HintIcon />
               </Button>
             )}
             <Button
@@ -251,7 +254,17 @@ export function PlayerArea({
                     transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
                     className="whitespace-nowrap"
                   >
-                    {canSelect ? label.text : 'Drop'}
+                    {!canSelect ? (
+                      'Drop'
+                    ) : selected.length === 0 ? (
+                      // Phones: the status line already says to tap or drag cards.
+                      <>
+                        <span className="sm:hidden">Drop</span>
+                        <span className="max-sm:hidden">{label.text}</span>
+                      </>
+                    ) : (
+                      label.text
+                    )}
                   </motion.span>
                 </AnimatePresence>
               </span>

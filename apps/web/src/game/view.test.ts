@@ -7,7 +7,7 @@ import {
   type PlayerView,
 } from '@least-count/engine';
 import { HUMAN_ID, startSoloGame } from './solo';
-import { dealOrder, dropLabel, sameRankIds, showNeedsHold } from './view';
+import { dealOrder, dropLabel, sameRankIds, scoreHistory, showNeedsHold } from './view';
 
 const deck = buildDeck(1);
 const card = (id: string): Card => deck.find((c) => c.id === `0-${id}`)!;
@@ -89,5 +89,69 @@ describe('dealOrder', () => {
       ...['you', 'bot1', 'bot3'],
       ...['you', 'bot1', 'bot3'],
     ]);
+  });
+});
+
+describe('scoreHistory', () => {
+  // Three seats: you, Ravi and Lakshmi. Round 1: you Show, Ravi and Lakshmi go out, Ravi comes
+  // back. Round 2: Ravi's Bad Show; Lakshmi sits it out.
+  const base = getPlayerView(
+    startSoloGame({ name: 'Asha', bots: ['easy', 'easy'], config: DEFAULT_RULES }, 1, 0).state,
+    HUMAN_ID,
+  );
+  const [you, ravi, lakshmi] = base.players.map((p) => p.id) as [string, string, string];
+  const view: PlayerView = {
+    ...base,
+    players: base.players.map((p) =>
+      p.id === you
+        ? { ...p, score: 0 }
+        : p.id === ravi
+          ? { ...p, score: 110 }
+          : { ...p, score: 205, status: 'eliminated' },
+    ),
+    roundHistory: [
+      {
+        roundNumber: 1,
+        callerId: you,
+        outcome: 'good',
+        players: [
+          { playerId: you, points: 0, scoreAfter: 0, eliminated: false },
+          { playerId: ravi, points: 201, scoreAfter: 201, eliminated: true },
+          { playerId: lakshmi, points: 205, scoreAfter: 205, eliminated: true },
+        ],
+        reentries: [{ playerId: ravi, score: 70 }],
+      },
+      {
+        roundNumber: 2,
+        callerId: ravi,
+        outcome: 'bad',
+        players: [
+          { playerId: you, points: 0, scoreAfter: 0, eliminated: false },
+          { playerId: ravi, points: 40, scoreAfter: 110, eliminated: false },
+        ],
+        reentries: [],
+      },
+    ],
+  };
+
+  it('gives one cell per round in order, and totals equal to the standings', () => {
+    const { rounds, rows } = scoreHistory(view);
+    expect(rounds).toEqual([1, 2]);
+    expect(rows.map((r) => r.id)).toEqual([you, ravi, lakshmi]);
+    expect(rows.map((r) => r.total)).toEqual(view.players.map((p) => p.score));
+    expect(rows[0]!.you).toBe(true);
+  });
+
+  it('marks only what was recorded, and leaves a sat-out round empty', () => {
+    const [mine, his, hers] = scoreHistory(view).rows;
+    expect(mine!.cells.map((c) => c?.marks)).toEqual([['Show'], []]);
+    expect(his!.cells.map((c) => c?.marks)).toEqual([['Out', 'Back at 70'], ['Bad Show']]);
+    expect(hers!.cells[0]).toMatchObject({ points: 205, marks: ['Out'] });
+    expect(hers!.cells[1]).toBeNull();
+    expect(hers!.out).toBe(true);
+  });
+
+  it('is empty before the first Show', () => {
+    expect(scoreHistory(base).rounds).toEqual([]);
   });
 });

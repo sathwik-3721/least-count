@@ -119,6 +119,9 @@ describe('table rendering', () => {
     const final = renderAll(game);
     expect(game.state.phase).toBe('MATCH_END');
     expect(final).toContain('Final standings');
+    // The score history, in the Scores panel and at match end, reaches the last round.
+    expect(final).toContain('Score history');
+    expect(final).toContain(`Round ${game.state.round.number}</span>`);
     expect([...phases]).toEqual(
       expect.arrayContaining(['AWAITING_ACTION', 'AWAITING_DRAW', 'ROUND_END']),
     );

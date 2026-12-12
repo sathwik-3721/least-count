@@ -124,7 +124,7 @@ export function parseSoloMatch(data: unknown): SoloGame | null {
   const d = data as Record<string, unknown>;
   // v2: the RNG state became four words (issue #42); older saves can't be resumed.
   if (d.v !== 2 || !d.game || typeof d.game !== 'object') return null;
-  const game = d.game as SoloGame;
+  let game = d.game as SoloGame;
   const ok =
     typeof game.turnStartedAt === 'number' &&
     Array.isArray(game.log) &&
@@ -137,6 +137,10 @@ export function parseSoloMatch(data: unknown): SoloGame | null {
     typeof game.state.round === 'object' &&
     game.state.players.some((p) => p.id === HUMAN_ID);
   if (!ok) return null;
+  // Saves from before the score history: it starts from here.
+  if (!Array.isArray(game.state.roundHistory)) {
+    game = { ...game, state: { ...game.state, roundHistory: [] } };
+  }
   try {
     getPlayerView(game.state, HUMAN_ID);
   } catch {

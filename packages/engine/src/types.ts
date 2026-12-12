@@ -98,6 +98,25 @@ export interface RoundResult {
 }
 
 /**
+ * One finished round, for the score history: what each player scored, without the hands, so it
+ * stays small enough to send with every view.
+ */
+export interface RoundSummary {
+  readonly roundNumber: number;
+  readonly callerId: PlayerId;
+  readonly outcome: ShowOutcome;
+  /** One entry per player who played the round, in seat order. */
+  readonly players: readonly {
+    readonly playerId: PlayerId;
+    readonly points: number;
+    readonly scoreAfter: number;
+    readonly eliminated: boolean;
+  }[];
+  /** Players who re-entered after this round, and the score they came back on. */
+  readonly reentries: readonly { readonly playerId: PlayerId; readonly score: number }[];
+}
+
+/**
  * The complete, authoritative game state. Plain serializable data.
  * Never send this to a client: use `getPlayerView` instead, which hides hands, deck order and RNG.
  */
@@ -110,6 +129,8 @@ export interface GameState {
   readonly currentPlayerId: PlayerId | null;
   readonly round: RoundState;
   readonly lastRoundResult: RoundResult | null;
+  /** Every finished round of the match, oldest first. */
+  readonly roundHistory: readonly RoundSummary[];
   readonly winnerId: PlayerId | null;
   /** Seeded RNG state. Same seed + same actions = same game. */
   readonly rngState: RngState;

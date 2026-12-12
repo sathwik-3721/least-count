@@ -479,6 +479,10 @@ describe('re-entry', () => {
     expect(b.status).toBe('active');
     expect(b.score).toBe(65); // c: 60 + 5
     expect(b.reentriesUsed).toBe(1);
+    // The score history records the round and, under it, the comeback.
+    const round = back.roundHistory.at(-1)!;
+    expect(round.players.find((p) => p.playerId === 'b')).toMatchObject({ eliminated: true });
+    expect(round.reentries).toEqual([{ playerId: 'b', score: 65 }]);
   });
 
   it('is refused when off, when already used, or for an active player', () => {

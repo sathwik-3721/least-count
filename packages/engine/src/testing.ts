@@ -91,6 +91,7 @@ export function scenario(s: Scenario): GameState {
       turnNumber: s.turnNumber ?? 2,
     },
     lastRoundResult: null,
+    roundHistory: [],
     winnerId: null,
     rngState: seedRng(12345),
   };
@@ -171,6 +172,22 @@ export function findViolation(state: GameState, expectedIds: Set<string>): strin
     if (over) return `${over.id} is active at ${over.score}`;
   } else if (active.length !== 1 || state.winnerId !== active[0]!.id) {
     return 'match ended without exactly one active winner';
+  }
+
+  // The score history has one entry per finished round, and agrees with every score.
+  const history = state.roundHistory;
+  const roundOver = state.phase === 'ROUND_END' || state.phase === 'MATCH_END';
+  const finished = roundOver ? state.round.number : state.round.number - 1;
+  if (history.length !== finished || history.some((r, i) => r.roundNumber !== i + 1)) {
+    return `score history has ${history.length} rounds, expected ${finished}`;
+  }
+  for (const p of state.players) {
+    let score = 0;
+    for (const r of history) {
+      score = r.players.find((e) => e.playerId === p.id)?.scoreAfter ?? score;
+      score = r.reentries.find((e) => e.playerId === p.id)?.score ?? score;
+    }
+    if (score !== p.score) return `score history says ${p.id} has ${score}, not ${p.score}`;
   }
   return null;
 }
