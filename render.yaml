@@ -13,5 +13,5 @@ services:
     startCommand: npm start -w @least-count/server
     healthCheckPath: /health
     envVars:
-      - key: NODE_VERSION
+      - key: NODE_VERSION # Keep in step with .nvmrc (CI reads that).
         value: '22'

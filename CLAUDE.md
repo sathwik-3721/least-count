@@ -164,7 +164,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 ### Deploy
 
 - **One Render free web service** (`render.yaml`: `least-count-server`, Singapore, `/health` check) runs the game server **and serves the built web app** from the same origin. So there's no CORS and no `VITE_SERVER_URL` in production: the client connects to the page's own origin, as it does through the Vite proxy in dev.
-- **CI** (`.github/workflows/ci.yml`, GitHub Actions, Node 22 like Render): on every PR to `main` and every push to `main`, it runs format check, lint, typecheck, all tests and the Render build. A newer push cancels the older run. Branch protection on `main` should require the `check` job (set in GitHub settings).
+- **CI** (`.github/workflows/ci.yml`, GitHub Actions, Node from `.nvmrc`: 22, the same as `NODE_VERSION` in `render.yaml`; change both together): on every PR to `main` and every push to `main`, it runs format check, lint, typecheck, all tests and the Render build. A newer push cancels the older run. Branch protection on `main` should require the `check` job (set in GitHub settings).
 - **Deploying is merging to `main`:** `autoDeployTrigger: checksPass`, so Render deploys a commit only after its GitHub checks pass (no checks or a failed one: no deploy). The build runs `npm ci && npm run build -w @least-count/web -w @least-count/server`. The service was created once as a Blueprint (Render → New → Blueprint → this repo, branch `main`). Later `render.yaml` edits on `main` sync by themselves.
 - **Static serving** (`apps/server/src/static.ts`, built-ins only):
   - `index.ts` passes `apps/web/dist` (or `WEB_DIST`) to `createApp({ staticDir })`, only once `index.html` exists there, so `npm run dev` is unaffected.
