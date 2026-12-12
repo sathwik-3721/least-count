@@ -29,7 +29,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Networked smoke test: 3 players and a bot play a full match against a running server (~3 min) | `npm run dev`, then `npm run smoke -w @least-count/server [url]` (default `http://localhost:5173`) |
 | Open the dev site to phones on your network | `npm run dev -w @least-count/web -- --host` (Socket.io is proxied, so only port 5173 is needed) |
 | Production build, locally (one server on :3002 serving the web app too) | `npm run build -w @least-count/web -w @least-count/server`, then `PORT=3002 npm start -w @least-count/server` |
-| Deploy | Merge to `main`: Render auto-deploys (see Deploy below). Check it with `npm run smoke -w @least-count/server https://<render-url>` |
+| What CI runs (`.github/workflows/ci.yml`) | `npm ci`, `format:check`, `lint`, `typecheck`, `npm test`, then the Render build. Run the same before opening a PR |
+| Deploy | Merge to `main`: Render deploys once CI passes (see Deploy below). Check it with `npm run smoke -w @least-count/server https://<render-url>` |
 
 ## Architecture
 
@@ -163,7 +164,8 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 ### Deploy
 
 - **One Render free web service** (`render.yaml`: `least-count-server`, Singapore, `/health` check) runs the game server **and serves the built web app** from the same origin. So there's no CORS and no `VITE_SERVER_URL` in production: the client connects to the page's own origin, as it does through the Vite proxy in dev.
-- **Deploying is merging to `main`:** `autoDeploy: true`, and the build runs `npm ci && npm run build -w @least-count/web -w @least-count/server`. The service was created once as a Blueprint (Render → New → Blueprint → this repo, branch `main`). Later `render.yaml` edits on `main` sync by themselves.
+- **CI** (`.github/workflows/ci.yml`, GitHub Actions, Node from `.nvmrc`: 22, the same as `NODE_VERSION` in `render.yaml`; change both together): on every PR to `main` and every push to `main`, it runs format check, lint, typecheck, all tests and the Render build. A newer push cancels the older run. Branch protection on `main` should require the `check` job (set in GitHub settings).
+- **Deploying is merging to `main`:** `autoDeployTrigger: checksPass`, so Render deploys a commit only after its GitHub checks pass (no checks or a failed one: no deploy). The build runs `npm ci && npm run build -w @least-count/web -w @least-count/server`. The service was created once as a Blueprint (Render → New → Blueprint → this repo, branch `main`). Later `render.yaml` edits on `main` sync by themselves.
 - **Static serving** (`apps/server/src/static.ts`, built-ins only):
   - `index.ts` passes `apps/web/dist` (or `WEB_DIST`) to `createApp({ staticDir })`, only once `index.html` exists there, so `npm run dev` is unaffected.
   - GET/HEAD only. Paths can't escape the folder. `/assets/*` is cached for a year (immutable); everything else is `no-cache`. Text is gzipped once and kept in memory.
@@ -225,4 +227,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - #45: `turnKey()` lives in `protocol/src/room.ts`, shared by `Room` and `solo.ts`. `RoomManager` spreads the room events and only wraps `onClose`.
   - #46: How to play (`screens/RulesModal.tsx`) shows example cards under each rule, with captions and joining words ("then", "or", "vs"). New `RulesModal.test.tsx`.
   - Checks: 237 tests, typecheck, lint and format pass. Not yet checked by eye at 360 px and desktop (the browser tool couldn't reach the dev server).
+- **CI** on `chore/ci` (PR to `main`), not yet committed: `.github/workflows/ci.yml` and `autoDeployTrigger: checksPass` in `render.yaml`. Left out on purpose: the networked smoke (needs a running server), `npm run sim` (it doesn't assert the ranking) and a blocking `npm audit`. After merging, require the `check` job in `main`'s branch protection.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)
