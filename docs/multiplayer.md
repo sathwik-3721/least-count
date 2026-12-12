@@ -1,0 +1,78 @@
+# Multiplayer
+
+Online play runs through Socket.io rooms on the game server. The browser and server talk only through the typed contract in `packages/protocol`.
+
+## Rooms
+
+- **Codes:** 5 characters from an alphabet that avoids look-alikes (no 0/O, 1/I/L), for example `K7QXP`.
+- **Seats:** 2 to 8, people and bots. The host can add bots and set their level, change house rules, lock the room, remove players and pass the host role on.
+- **Invites:** `https://<site>/?room=CODE`. The lobby has **Copy invite link**, plus **Share** where the device supports it. Older `#/join/CODE` links still work.
+- **After a match:** the host can **Play again** (same seats and rules) or go **Back to the lobby** (change rules or seats first).
+- **Limits:** the server caps the number of rooms (`MAX_ROOMS`) and keeps incoming messages small.
+
+## Seats, reconnects and bots standing in
+
+- Each browser tab keeps a secret token in `sessionStorage`. A refresh resumes the same seat, and every tab is its own player.
+- **Seat hold:** if a player drops, their seat is held for **60 seconds**. After that:
+  - in the lobby, the seat is freed;
+  - mid-game, a **Medium bot plays the seat** until the player comes back.
+- **Leaving** mid-game, or being removed by the host (allowed only once they're disconnected), turns the seat into a bot for the rest of the match, because seats can't change mid-match.
+- **Host role:** passes to a connected player when the host leaves or their hold runs out. The room closes when no people are left.
+- **Duplicated tab:** it shares the token, so the newest tab takes the seat and the old one is told it was replaced.
+- **One seat per socket:** joining somewhere new puts your old seat offline (with the usual hold).
+
+## Time and clocks
+
+The server keeps all game time. It sends `turnElapsedMs` (how long ago the current turn began), not a timestamp, and the client counts from when the message arrived. So timers look right whatever each device's clock says.
+
+After every deal, the first turn starts once the deal animation has played (`dealAnimationMs` in `protocol/src/room.ts`). Until then, `turnElapsedMs` is negative.
+
+## Events
+
+Every client request takes an acknowledgement callback and gets back `{ ok: true }` or `{ ok: false, error }`. A refused move or rule break comes back as an `error` message to show the player.
+
+### Client → server
+
+| Event | Who | Purpose |
+|---|---|---|
+| `room:create` `{ name, token }` | Anyone | Create a room; the reply carries its `code` |
+| `room:join` `{ code, name, token }` | Anyone | Join, or rejoin with the same token |
+| `room:resume` `{ code, token }` | Seated | Reclaim your seat after a refresh or dropped connection |
+| `room:leave` | Seated | Leave the room |
+| `room:update` `{ config?, locked? }` | Host | Change house rules (between games) or lock the room |
+| `room:addBot` `{ level }` | Host | Add a bot (lobby) |
+| `room:setBotLevel` `{ playerId, level }` | Host | Change a bot's level (lobby) |
+| `room:kick` `{ playerId }` | Host | Remove a bot or player (lobby), or hand a disconnected player's seat to a bot (mid-game) |
+| `room:transferHost` `{ playerId }` | Host | Make someone else host |
+| `game:start` | Host | Deal the first match |
+| `game:nextRound` | Host | Deal the next round now instead of waiting for the countdown |
+| `game:rematch` | Host | After a match: a new match with the same seats and rules |
+| `game:backToLobby` | Host | After a match: everyone back to the lobby |
+| `game:action` `ClientAction` | Seated | A move: `SHOW`, `DROP { cardIds }`, `DRAW { source }`, `REENTER` |
+| `room:react` `{ emoji }` | Seated | A quick emoji reaction (playing only, rate limited) |
+
+### Server → client
+
+| Event | Purpose |
+|---|---|
+| `room:state` `RoomView` | Sent after every change, built for each player |
+| `room:removed` `{ reason }` | You lost your seat: `kicked`, `closed` or `replaced` |
+| `room:reaction` `{ playerId, emoji }` | Someone at your table reacted |
+
+## What a player receives: `RoomView`
+
+`code`, `you`, `hostId`, `locked`, `status` (`lobby` or `playing`), `config`, `seats`, `matchNumber`, `turnElapsedMs`, and:
+
+- `game`: **your** `PlayerView` of the match, never the full state.
+- `log`: the move log, with other players' private text (the card they drew) removed.
+
+## Reactions
+
+Six fixed emojis (`REACTIONS`). Anything else is refused. The server rate limits each player to one a second and 5 in 10 seconds. Reactions are fire-and-forget: they never touch room state or the move log. Players can mute others' reactions.
+
+## Security notes
+
+- Every payload is validated on the server (`rooms/validate.ts`), and rule changes go through `resolveRuleConfig`, which refuses unknown keys and values.
+- Clients only ever get their own `PlayerView`, never other hands or the deck.
+- Match seeds are 128 random bits from `crypto.getRandomValues`.
+- Seat tokens are per tab and never shown to other players.
