@@ -60,6 +60,7 @@ function lobby(you: string): RoomView {
     config: DEFAULT_RULES,
     seats,
     game: null,
+    matchNumber: 0,
     log: [],
     turnElapsedMs: 0,
   };

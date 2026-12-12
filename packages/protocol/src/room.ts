@@ -115,6 +115,8 @@ export interface RoomView {
   readonly seats: readonly SeatView[];
   /** Your view of the match, while one is on. */
   readonly game: PlayerView | null;
+  /** Goes up with every match dealt in this room (a rematch included); 0 before the first. */
+  readonly matchNumber: number;
   readonly log: readonly LogEntry[];
   /**
    * How long ago the current turn (or the round-end pause) began, when the server sent this.
@@ -162,6 +164,8 @@ export interface ClientToServerEvents {
   'game:start': (reply: Reply) => void;
   'game:nextRound': (reply: Reply) => void;
   'game:backToLobby': (reply: Reply) => void;
+  /** After a match: deal a new one with the same seats and rules. */
+  'game:rematch': (reply: Reply) => void;
   // Anyone seated:
   'game:action': (action: ClientAction, reply: Reply) => void;
   /** A quick reaction for everyone at the table. Rate limited; never stored in the move log. */
