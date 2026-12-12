@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
+  Action,
   BotLevel,
   Card as CardData,
   PlayerId,
@@ -20,6 +21,7 @@ import { useOrientationLock } from '../../game/useOrientationLock';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
 import {
   dropLabel,
+  hintText,
   isOut,
   isWildIn,
   logText,
@@ -80,6 +82,8 @@ export interface TableViewProps {
   clearError: () => void;
   /** Deal the next round now. Leave out when you can't (online, not the host). */
   nextRound?: (() => void) | undefined;
+  /** Solo only: what the Medium bot would do in your place, or null when it's not your move. */
+  hint?: (() => Action | null) | undefined;
   /** Solo only: finish the match instantly once you're out. */
   skipToEnd?: (() => void) | undefined;
   /** A banner above the table, e.g. "Reconnecting…". */
@@ -110,6 +114,8 @@ function seatPosition(i: number, n: number): CSSProperties {
 export function TableView(props: TableViewProps) {
   const { view, log, fourColor, act } = props;
   const [selected, setSelected] = useState<CardData[]>([]);
+  // A hint stays up until the view changes (any move, yours or a bot's).
+  const [hint, setHint] = useState<{ view: PlayerView; text: string } | null>(null);
   const [showFinal, setShowFinal] = useState(false);
   const [scoresOpen, setScoresOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
@@ -353,6 +359,20 @@ export function TableView(props: TableViewProps) {
           spectating={spectating}
           onSkipToEnd={props.skipToEnd}
           error={props.error}
+          hint={hint?.view === view ? hint.text : null}
+          onHint={
+            props.hint &&
+            (() => {
+              const action = props.hint?.();
+              if (!action) return;
+              props.clearError();
+              if (action.type === 'DROP') {
+                setSelected(view.hand.filter((c) => action.cardIds.includes(c.id)));
+              }
+              const text = hintText(view, action);
+              setHint(text ? { view, text } : null);
+            })
+          }
         />
       </div>
 

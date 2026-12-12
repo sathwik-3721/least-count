@@ -91,12 +91,14 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - `nextBotStep` returns what a bot wants to do next, or null when it's the human's move.
   - `startNextRound` settles any bot re-entries, then deals.
   - `finishMatchInstantly` backs the "Skip to the result" button for a human who is out.
+  - `soloHint` (issue #32) returns what the Medium bot would do in the human's place, from the human's own `PlayerView` (no `botMemory`), so a hint never sees a hidden card. It uses its own RNG (`seedRng(hintsUsed + 1)`), so hints never change how the bots play, and counts `SoloGame.hintsUsed` (shown at match end; older saves load as 0).
   - The human is always `HUMAN_ID` (`'you'`) in seat 1, and plays first.
 - **`game/useSoloGame.ts` adds the timing.** Every update goes through `update()`, which keeps a ref and the state in step, so timers always act on the latest game.
   - Bots act one step at a time after a "thinking" delay (`botDelay`).
   - The human's turn timer sends `TIMEOUT`. It runs for the whole turn: dropping doesn't restart it.
   - The next-round countdown (`NEXT_ROUND_SECONDS`) pauses while the human has a re-entry choice.
 - **`game/view.ts`** holds UI helpers over a `PlayerView`: hand sorting, wild checks, the matching-drop check and same-rank multi-select.
+- **Hint** (solo only): `TableView`'s optional `hint` prop adds a **Hint** button to `PlayerArea`, enabled on your move (action or draw phase). A drop hint selects its cards; every hint is also written out (`hintText()` in `game/view.ts`) in a polite live line under the buttons, which stays up until the view changes. Online games pass no `hint`.
 - **Hand interactions** (`PlayerArea.tsx`, `useHandDrag.ts`): the hand fans in an arc. The fan rotation and the selected lift sit on an inner layer, because the outer button carries the `layoutId`, and a rotation there would fight the flight to the pile.
   - Drag a card (or the selection it belongs to) onto the open pile, or flick it upward, to drop. Drag a card down from the closed pile or a pickable card to draw. Taps and the buttons still work.
   - `dropLabel()` (`game/view.ts`) gives the Drop button its text. `showNeedsHold()` turns Show into a hold when the limit is "any" and the hand is over 10.
@@ -133,6 +135,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - A dropped player's seat is held for `SEAT_HOLD_SECONDS` (60). After that, a lobby seat is freed; mid-game, a Medium bot plays the seat (`botControlled`) until the player returns.
   - Leaving mid-game, or being removed by the host (allowed only once disconnected), turns the seat into a bot for good: engine seats can't change mid-match.
   - Back to the lobby frees the seats of players still away with a stand-in playing for them, so they don't block the next match.
+  - **Rematch** (issue #34): `game:rematch` (host only, only at `MATCH_END`) runs `Room.rematch()`, which deals a fresh match with the same seats and rules through the same `dealMatch()` as `start()`. Seats a bot took over stay bots; a stand-in keeps playing an absent player's seat, and they can still come back. `RoomView.matchNumber` goes up with every deal, and `OnlineGame` keys `TableView` on it, so a rematch's round 1 gets a fresh table (deal animation, Show reveal). The host's match-end buttons are **Play again** and **Back to the lobby**.
   - The host role passes to a connected player when the host leaves or their hold runs out. The room closes when no humans are left.
   - A duplicated tab shares the token: the newest tab takes the seat, and the old one gets `room:removed` with `replaced`.
   - One socket holds one seat: when a socket sits somewhere new (`sit()` in `socket.ts`), its old seat goes offline and gets the usual hold.
@@ -228,4 +231,8 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - #46: How to play (`screens/RulesModal.tsx`) shows example cards under each rule, with captions and joining words ("then", "or", "vs"). New `RulesModal.test.tsx`.
   - Checks: 237 tests, typecheck, lint and format pass. Not yet checked by eye at 360 px and desktop (the browser tool couldn't reach the dev server).
 - **CI** on `chore/ci` (PR to `main`), not yet committed: `.github/workflows/ci.yml` and `autoDeployTrigger: checksPass` in `render.yaml`. Left out on purpose: the networked smoke (needs a running server), `npm run sim` (it doesn't assert the ranking) and a blocking `npm audit`. After merging, require the `check` job in `main`'s branch protection.
+- **Issues #34 and #32** on `feat/rematch-and-hint` (PR to `main`), not yet committed, one commit each:
+  - #34: online **Play again** (`game:rematch`, `Room.rematch()`, `RoomView.matchNumber`), with a `Room.test.ts` case (host only, only after the match, scores reset, seats and stand-ins kept). The event is `game:rematch`, not the issue's `room:rematch`, to sit with `game:start` / `game:backToLobby`.
+  - #32: the solo **Hint** button (`soloHint`, `hintText`, `hintsUsed`), with tests in `solo.test.ts` and `storage.test.ts`. A draw hint is written out ("Hint: take 7♠ from the open pile") rather than lighting up the pile.
+  - Checks: 240 tests, typecheck, lint, format and build pass. Not yet checked by eye at 360 px (the Hint button adds a fourth item to the hand's button row) or with the networked smoke.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

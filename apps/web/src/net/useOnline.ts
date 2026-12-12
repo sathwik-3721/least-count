@@ -189,6 +189,7 @@ export function useOnline() {
     start: useCallback(() => request('game:start'), [request]),
     nextRound: useCallback(() => request('game:nextRound'), [request]),
     backToLobby: useCallback(() => request('game:backToLobby'), [request]),
+    rematch: useCallback(() => request('game:rematch'), [request]),
     act: useCallback((move: ClientAction) => request('game:action', move), [request]),
     /** Refusals (too fast) aren't worth showing: the tray just doesn't pop anything. */
     react: useCallback((emoji: Reaction) => request('room:react', { emoji }), [request]),

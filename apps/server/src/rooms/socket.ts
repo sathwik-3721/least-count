@@ -246,6 +246,14 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
     );
 
     socket.on(
+      'game:rematch',
+      handle(() => {
+        const { room, playerId } = seated();
+        room.rematch(playerId);
+      }),
+    );
+
+    socket.on(
       'game:action',
       handle((payload: unknown) => {
         const { room, playerId } = seated();

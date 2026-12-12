@@ -102,6 +102,8 @@ export class Room {
   private botRng: RngState = seedRng(0);
   private log: LogEntry[] = [];
   private turnStartedAt = 0;
+  /** Counts matches dealt in this room, so a client can tell a rematch from the match before it. */
+  private matchNumber = 0;
   private gameTimer: unknown = null;
   /** When each player last reacted (only the times inside the burst window are kept). */
   private readonly reactedAt = new Map<PlayerId, number[]>();
@@ -239,6 +241,20 @@ export class Room {
     if (this.seats.length < MIN_PLAYERS) {
       throw new RoomError(`You need at least ${MIN_PLAYERS} players: add a bot or invite a friend`);
     }
+    this.dealMatch();
+  }
+
+  /**
+   * After a match: a fresh match with the same seats and rules, without the lobby. Seats a bot
+   * took over stay bots, and a disconnected player's hold carries on.
+   */
+  rematch(by: PlayerId) {
+    this.requireHost(by);
+    if (this.game?.phase !== 'MATCH_END') throw new RoomError('The match is still going');
+    this.dealMatch();
+  }
+
+  private dealMatch() {
     // 128 random bits each: a player must not be able to find the seed from the cards they see.
     const seed = [...getRandomValues(new Uint32Array(4))];
     this.game = createMatch({
@@ -249,6 +265,7 @@ export class Room {
     this.botRng = seedRng([...getRandomValues(new Uint32Array(4))]);
     this.log = appendLog([], [roundDealtEntry(this.game)]);
     this.status = 'playing';
+    this.matchNumber++;
     // The first turn starts once the deal animation has played.
     this.turnStartedAt = this.deps.clock.now() + dealAnimationMs(cardsDealt(this.game));
     this.changed();
@@ -325,6 +342,7 @@ export class Room {
       config: this.config,
       seats: this.seats.map(seatView),
       game: this.game ? getPlayerView(this.game, playerId) : null,
+      matchNumber: this.matchNumber,
       log: logFor(this.log, playerId),
       // Negative while a deal is still animating: the client's clock starts when it ends.
       turnElapsedMs: this.deps.clock.now() - this.turnStartedAt,

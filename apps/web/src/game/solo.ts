@@ -54,6 +54,8 @@ export interface SoloGame {
    * deal animation.
    */
   readonly turnStartedAt: number;
+  /** Hints asked for this match, shown at match end. */
+  readonly hintsUsed: number;
 }
 
 export function startSoloGame(setup: SoloSetup, seed: number, now: number): SoloGame {
@@ -73,6 +75,7 @@ export function startSoloGame(setup: SoloSetup, seed: number, now: number): Solo
     botRng: seedRng(seed ^ 0x2545f491),
     log: appendLog([], [roundDealtEntry(state)]),
     turnStartedAt: now + dealAnimationMs(cardsDealt(state)),
+    hintsUsed: 0,
   };
 }
 
@@ -98,6 +101,21 @@ export function applySoloAction(game: SoloGame, action: Action, now: number): So
             : now,
     },
   };
+}
+
+/**
+ * What the Medium bot would do in the human's place, or null when it isn't their move. It reads
+ * the human's own view (no bot memory), so a hint never sees a hidden card. Its RNG is separate,
+ * so asking for a hint never changes how the bots play.
+ */
+export function soloHint(game: SoloGame): { game: SoloGame; action: Action } | null {
+  const { state } = game;
+  if (state.currentPlayerId !== HUMAN_ID) return null;
+  if (state.phase !== 'AWAITING_ACTION' && state.phase !== 'AWAITING_DRAW') return null;
+  const view = getPlayerView(state, HUMAN_ID);
+  const decision = chooseBotAction(view, 'medium', seedRng(game.hintsUsed + 1));
+  if (!decision) return null;
+  return { game: { ...game, hintsUsed: game.hintsUsed + 1 }, action: decision.action };
 }
 
 export interface BotStep {

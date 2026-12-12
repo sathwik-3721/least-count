@@ -7,6 +7,7 @@ import {
   finishMatchInstantly,
   HUMAN_ID,
   nextBotStep,
+  soloHint,
   startNextRound,
   startSoloGame,
   type SoloGame,
@@ -62,6 +63,14 @@ export function useSoloGame(setup: SoloSetup, restored?: SoloGame | null) {
     },
     [update],
   );
+
+  /** What the Medium bot would do in your place (and counts the hint), or null if it's not your move. */
+  const hint = useCallback(() => {
+    const result = soloHint(gameRef.current);
+    if (!result) return null;
+    update(() => result.game);
+    return result.action;
+  }, [update]);
 
   const nextRound = useCallback(() => update((g) => startNextRound(g, Date.now())), [update]);
   const skipToEnd = useCallback(() => update((g) => finishMatchInstantly(g, Date.now())), [update]);
@@ -125,6 +134,7 @@ export function useSoloGame(setup: SoloSetup, restored?: SoloGame | null) {
     clearError: useCallback(() => setError(null), []),
     act,
     nextRound,
+    hint,
     skipToEnd,
     restart,
     /** When the current turn (or round-end pause) began, for countdown displays. */

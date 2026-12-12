@@ -340,6 +340,36 @@ describe('playing', () => {
     expect(() => room.resume(T2)).toThrow('gone');
   });
 
+  it('rematches with the same seats and rules: host only, only after the match, scores reset', () => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.addBot(host, 'easy');
+    room.update(host, { config: { turnTimerSeconds: 0, eliminationScore: 100 } });
+    room.start(host);
+    expect(() => room.rematch(host)).toThrow('still going');
+
+    // The guest's hold runs out mid-match, so a stand-in plays their seat.
+    room.disconnect(guest);
+    vi.advanceTimersByTime(SEAT_HOLD_SECONDS * 1000);
+    playToMatchEnd(room, host);
+    const seatsBefore = room.view(host).seats.map((s) => s.id);
+    expect(room.view(host).matchNumber).toBe(1);
+    expect(() => room.rematch(guest)).toThrow('Only the host');
+
+    room.rematch(host);
+    const view = room.view(host);
+    expect(view.status).toBe('playing');
+    expect(view.matchNumber).toBe(2);
+    expect(view.config.eliminationScore).toBe(100);
+    expect(view.seats.map((s) => s.id)).toEqual(seatsBefore);
+    expect(view.game!.roundNumber).toBe(1);
+    expect(view.game!.players.every((p) => p.score === 0 && p.status !== 'eliminated')).toBe(true);
+    expect(view.log).toHaveLength(1);
+    // The stand-in keeps playing, and the player can still come back to their seat.
+    expect(view.seats[1]!.botControlled).toBe(true);
+    expect(room.resume(T2)).toBe(guest);
+  });
+
   it('lets the host deal the next round early', () => {
     const { room, host } = makeRoom();
     room.join(T2, 'B');

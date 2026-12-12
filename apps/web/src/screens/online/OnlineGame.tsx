@@ -42,6 +42,8 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
 
   return (
     <TableView
+      // A rematch starts round 1 again: a fresh table, so the deal and Show reveal play.
+      key={room.matchNumber}
       view={game}
       log={room.log}
       fourColor={prefs.fourColor}
@@ -72,12 +74,17 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
           actions={
             <>
               {isHost ? (
-                <Button variant="primary" size="lg" onClick={() => void online.backToLobby()}>
-                  Back to the lobby
-                </Button>
+                <>
+                  <Button variant="primary" size="lg" onClick={() => void online.rematch()}>
+                    Play again
+                  </Button>
+                  <Button variant="secondary" onClick={() => void online.backToLobby()}>
+                    Back to the lobby
+                  </Button>
+                </>
               ) : (
                 <p className="flex min-h-12 items-center text-text-muted">
-                  Waiting for {host?.name ?? 'the host'} to start another game…
+                  Waiting for {host?.name ?? 'the host'} to play again…
                 </p>
               )}
               <Button variant="ghost" onClick={() => void online.leave()}>
