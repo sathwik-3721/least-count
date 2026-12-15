@@ -113,6 +113,43 @@ describe('turn validation', () => {
   });
 });
 
+describe('tied Show (tiedShowContinues)', () => {
+  const show = { type: 'SHOW', playerId: 'a' } as const;
+  const tied = (hands: Record<string, string[]>, tiedShowContinues = true) =>
+    scenario({ hands, config: { tiedShowContinues } });
+
+  it('is a Bad Show when the rule is off (the default)', () => {
+    expect(DEFAULT_RULES.tiedShowContinues).toBe(false);
+    const after = act(tied({ a: ['4S'], b: ['4H'] }, false), show);
+    expect(after.lastRoundResult?.outcome).toBe('bad');
+  });
+
+  it('scores nothing and makes the caller drop before another Show', () => {
+    const s = tied({ a: ['3S', 'AS'], b: ['4H'], c: ['9D'] });
+    const after = act(s, show);
+    expect(after).toEqual({ ...s, round: { ...s.round, tiedShowTurn: s.round.turnNumber } });
+    expect(canShow(after, 'a')).toBe(false);
+    expectError(after, show, 'SHOW_NOT_ALLOWED');
+
+    const dropped = act(after, {
+      type: 'DROP',
+      playerId: 'a',
+      cardIds: idsOf(handOf(after, 'a'), '3S'),
+    });
+    const next = act(dropped, { type: 'DRAW', playerId: 'a', source: 'closed' });
+    expect(canShow(next, 'b')).toBe(true); // the block lasts only for that turn
+  });
+
+  it('is still a Bad Show when someone is lower, or the caller has no card to drop', () => {
+    for (const hands of [
+      { a: ['4S'], b: ['4H'], c: ['2D'] },
+      { a: [], b: ['JK'] },
+    ]) {
+      expect(act(tied(hands), show).lastRoundResult?.outcome).toBe('bad');
+    }
+  });
+});
+
 describe('SHOW', () => {
   it('is allowed at the start of a turn when the total is within the limit', () => {
     const s = scenario({ hands: { a: ['2S', '3H'], b: ['KC'] } });
@@ -531,6 +568,17 @@ describe('getPlayerView', () => {
     const dropped = act(state, { type: 'DROP', playerId: 'p1', cardIds: [p1.hand[0]!.id] });
     expect(getPlayerView(dropped, 'p1').pickableCards).toHaveLength(1);
     expect(getPlayerView(dropped, 'p2').pickableCards).toHaveLength(0);
+  });
+
+  it('tells only the caller about a tied Show', () => {
+    const s = scenario({
+      hands: { a: ['4S'], b: ['4H'] },
+      config: { tiedShowContinues: true },
+    });
+    expect(getPlayerView(s, 'a').showTied).toBe(false);
+    const after = act(s, { type: 'SHOW', playerId: 'a' });
+    expect(getPlayerView(after, 'a').showTied).toBe(true);
+    expect(getPlayerView(after, 'b').showTied).toBe(false);
   });
 
   describe('picked-up cards (showPickups)', () => {

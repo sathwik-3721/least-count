@@ -34,6 +34,12 @@ export const RULE_FIELDS: readonly RuleField[] = [
   field('cardsPerPlayer', 'Cards dealt', String),
   field('faceCardValues', 'J, Q, K worth', (v) => (v === 'flat' ? '10 each' : '11 / 12 / 13')),
   field('wrongShowPenalty', 'Bad Show penalty', (v) => (v === 'double' ? 'Double hand' : `+${v}`)),
+  field(
+    'tiedShowContinues',
+    'Tied Show',
+    (v) => (v ? 'Play continues' : 'Bad Show'),
+    'When the caller ties the lowest other hand',
+  ),
   field('openJokerScope', 'Open Joker wild for', (v) =>
     v === 'allSuits' ? 'All 4 suits' : 'Same color',
   ),

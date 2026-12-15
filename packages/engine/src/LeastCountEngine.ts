@@ -169,6 +169,9 @@ function turnCheck(
 }
 
 function show(state: GameState, callerId: PlayerId): ActionResult {
+  if (isShowTied(state)) {
+    return fail('SHOW_NOT_ALLOWED', 'Your Show was a tie, so drop a card to play on');
+  }
   const caller = getPlayer(state, callerId);
   const total = handTotal(caller.hand, state.round.openJoker, state.config);
   if (!isWithinShowLimit(total, state.config.showLimit)) {
@@ -185,6 +188,12 @@ function show(state: GameState, callerId: PlayerId): ActionResult {
     openJoker: state.round.openJoker,
     config: state.config,
   });
+  if (state.config.tiedShowContinues && caller.hand.length > 0) {
+    const others = entries.filter((e) => e.playerId !== callerId);
+    if (Math.min(...others.map((e) => e.handTotal)) === total) {
+      return ok({ ...state, round: { ...state.round, tiedShowTurn: state.round.turnNumber } });
+    }
+  }
   const pointsById = new Map(entries.map((e) => [e.playerId, e]));
 
   const results: PlayerRoundResult[] = [];
@@ -479,11 +488,17 @@ export function getHandTotal(state: GameState, playerId: PlayerId): number {
   return handTotal(getPlayer(state, playerId).hand, state.round.openJoker, state.config);
 }
 
+/** Whether the current player's Show was turned down as a tie this turn, and they must now drop. */
+export function isShowTied(state: GameState): boolean {
+  return state.phase === 'AWAITING_ACTION' && state.round.tiedShowTurn === state.round.turnNumber;
+}
+
 /** Whether `playerId` may call Show right now. */
 export function canShow(state: GameState, playerId: PlayerId): boolean {
   return (
     state.phase === 'AWAITING_ACTION' &&
     state.currentPlayerId === playerId &&
+    !isShowTied(state) &&
     isWithinShowLimit(getHandTotal(state, playerId), state.config.showLimit)
   );
 }

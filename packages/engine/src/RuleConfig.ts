@@ -9,6 +9,11 @@ export interface RuleConfig {
   readonly faceCardValues: 'flat' | 'ranked';
   /** Points added to a Bad Show caller. `'double'` = twice the caller's hand total. */
   readonly wrongShowPenalty: 25 | 40 | 'double';
+  /**
+   * A Show that ties the lowest other hand is turned down and the round goes on, instead of being
+   * a Bad Show. An empty-handed caller can't play on, so for them a tie is still a Bad Show.
+   */
+  readonly tiedShowContinues: boolean;
   /** `'allSuits'`: every card of the Open Joker's rank is wild. `'sameColor'`: only those of its color. */
   readonly openJokerScope: 'allSuits' | 'sameColor';
   /** Lets an eliminated player re-enter at the highest active score (once per match). */
@@ -29,6 +34,7 @@ export const RULE_OPTIONS = {
   cardsPerPlayer: [5, 6, 7],
   faceCardValues: ['flat', 'ranked'],
   wrongShowPenalty: [25, 40, 'double'],
+  tiedShowContinues: [false, true],
   openJokerScope: ['allSuits', 'sameColor'],
   reentry: [false, true],
   turnTimerSeconds: [0, 15, 30, 45],
@@ -41,6 +47,7 @@ export const DEFAULT_RULES: RuleConfig = {
   cardsPerPlayer: 7,
   faceCardValues: 'flat',
   wrongShowPenalty: 25,
+  tiedShowContinues: false,
   openJokerScope: 'allSuits',
   reentry: false,
   turnTimerSeconds: 30,

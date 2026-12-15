@@ -53,6 +53,7 @@ You may call Show at the start of your turn when your hand total is within the *
 
 - **Good Show:** your total is the strictly lowest. You score **0**, and everyone else scores their hand total.
 - **Bad Show:** anyone ties or beats you. You score the **penalty** (+25 by default). Every other player tied for the lowest total scores 0, and the rest score their hand total.
+- **Tied Show** (house rule, off by default): with "Play continues", a Show that exactly ties the lowest other hand is turned down instead of being a Bad Show. The caller is told another player has the same total, must drop, and can't call Show again until their next turn. Everyone else sees in Moves only that a Show was tied, not the total or who tied. If anyone is lower, it's still a Bad Show, and so is a tie when the caller's hand is empty (they have nothing to drop).
 
 Points add up across rounds.
 
@@ -77,6 +78,7 @@ The host sets these before a match (online), or you pick them in solo setup.
 | Cards dealt | 5, 6, 7 | 7 |
 | J, Q, K worth | 10 each, or 11 / 12 / 13 | 10 each |
 | Bad Show penalty | +25, +40, double your hand | +25 |
+| Tied Show | Bad Show, or play continues | Bad Show |
 | Open Joker wild for | all 4 suits, or the same color only | All 4 suits |
 | Re-entry | off, on (once per match) | Off |
 | Turn timer | none, 15 s, 30 s, 45 s | 30 s |
