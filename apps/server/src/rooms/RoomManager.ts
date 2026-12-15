@@ -4,6 +4,8 @@ import { Room, RoomError, type RoomEvents } from './Room';
 
 /** Upper bound on open rooms, so one client can't exhaust the server's memory. */
 export const MAX_ROOMS = 2000;
+/** Open rooms one address may have created, so one client can't take every slot. */
+export const MAX_ROOMS_PER_IP = 20;
 
 export interface RoomManagerDeps {
   readonly clock: Clock;
@@ -15,11 +17,16 @@ export interface RoomManagerDeps {
 /** Creates rooms with unique codes and finds them again. */
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
+  /** The address that created each open room, by room code. */
+  private readonly creators = new Map<string, string>();
 
   constructor(private readonly deps: RoomManagerDeps) {}
 
-  create(host: { token: string; name: string; avatar?: number }): Room {
+  create(host: { token: string; name: string; avatar?: number }, ip: string): Room {
     if (this.rooms.size >= MAX_ROOMS) throw new RoomError('The server is full, try again later');
+    if ([...this.creators.values()].filter((c) => c === ip).length >= MAX_ROOMS_PER_IP) {
+      throw new RoomError('Too many open rooms from your network. Close one and try again');
+    }
     let code: string;
     do {
       code = Array.from(
@@ -35,11 +42,13 @@ export class RoomManager {
         ...this.deps.events,
         onClose: (r) => {
           this.rooms.delete(r.code);
+          this.creators.delete(r.code);
           this.deps.events.onClose(r);
         },
       },
     });
     this.rooms.set(code, room);
+    this.creators.set(code, ip);
     this.deps.events.onChange(room);
     return room;
   }
