@@ -138,7 +138,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - A closed-pile draw also carries `privateText` ("drew 4♦"). `logFor()` strips it from everyone else's copy, so never send the raw log.
 - **`Room`** (`server/src/rooms/Room.ts`) owns one room: seats, host settings and the running match. It has no Socket.io code.
   - Time, randomness and outgoing events are injected (`Clock`, `random`, `RoomEvents`), so `Room.test.ts` drives everything with Vitest fake timers.
-  - One game timer moves the match on: a bot's move (after a thinking delay), the human turn timer (TIMEOUT), or the next deal `NEXT_ROUND_SECONDS` after a Show. `scheduleGameTimer()` re-arms it after every change.
+  - One game timer moves the match on: a bot's move (after a thinking delay), the human turn timer (TIMEOUT), or the next deal `NEXT_ROUND_SECONDS` after a Show. `scheduleGameTimer()` re-arms it after every change; a bot's delay counts from `stepStartedAt` (the last move), so re-arming never adds time.
   - Rule breaks throw `RoomError`, whose message goes back to the player. Anything else is logged and answered with a generic error.
   - Only `view(playerId)` leaves the room. `state` is for tests.
 - **Seats and reconnects:** each browser tab keeps a secret token in `sessionStorage` (`web/src/net/session.ts`), so a refresh resumes the same seat (`room:resume`), and each tab is its own player.
@@ -152,7 +152,10 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Socket layer** (`rooms/socket.ts`):
   - It validates every payload (`validate.ts`) and maps sockets to seats.
   - After each room change, it sends each connected player their own `RoomView`.
-  - `maxHttpBufferSize` is kept small, and the number of rooms is capped (`MAX_ROOMS`).
+  - `maxHttpBufferSize` is kept small, and the number of rooms is capped (`MAX_ROOMS`, and `MAX_ROOMS_PER_IP` open rooms per creating address).
+  - Wrong room codes are limited per address (`findRoom()`: `MAX_WRONG_CODES` a minute, then every join is refused). `room:resume` isn't limited, because the web app forgets its seat on a refusal; it answers `SEAT_GONE` for unknown rooms and tokens alike, so it can't test codes.
+  - `clientIp()` reads `cf-connecting-ip` (Render is behind Cloudflare), never `x-forwarded-for`, which clients can fake. If hosting moves, change it, or everyone shares one limit.
+  - The default `random` is crypto-backed: room codes must not be predictable.
 - **Emoji reactions** (issue #36): `room:react` sends one of the fixed `REACTIONS` (`protocol/src/room.ts`); the server answers everyone seated in that room with `room:reaction`.
   - `validate.ts` (`parseReaction`) refuses anything not in the list. `Room.react()` only works while playing and rate limits each player on the room's clock: one per `REACTION_MIN_GAP_MS` (1 s) and `REACTION_BURST` (5 in 10 s). Refusals come back as `RoomError` "Slow down a little".
   - Reactions are fire-and-forget: they never touch room state, the move log or `onChange`. `RoomEvents.onReaction` carries them, and `socket.ts` emits only to that room's seated sockets.
@@ -266,4 +269,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Docs** on `docs` (PR to `main`), not yet committed: a new `README.md` and `docs/` (index, game rules, architecture, multiplayer, bot algorithm, development, deployment, design system). Links checked; no code changes.
 - **Emerald Royale redesign** on `feat/emerald-royale` (PR to `main`), not yet committed: palette, 12 avatars (solo and online), 3 card backs, the match-end winner screen, and Home/Lobby polish. Checks: 259 tests, typecheck, lint, format and build pass; preview and Home checked in headless Chrome. Not yet checked by eye: the table, lobby and match end at 360 px and in landscape, two-tab online play, or the networked smoke.
 - **Tied Show rule** on `fix/tied-show` (PR to `main`), not yet committed: `tiedShowContinues`, the "It's a tie" pop-up and the Moves line. Hard bots still count a tie as a Bad Show risk when the rule is on.
+- **Code-scanning fixes** on `fix/code-scanning` (PR to `main`), not yet committed: alerts #2 (resume stalled bots), #4 (rooms per address), #6 and #7 (wrong-code limit, crypto room codes). Alert #1 was already fixed by issue #43. After the deploy, check that a faked `cf-connecting-ip` doesn't dodge the limit and that two networks don't share one.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

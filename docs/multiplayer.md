@@ -8,7 +8,7 @@ Online play runs through Socket.io rooms on the game server. The browser and ser
 - **Seats:** 2 to 8, people and bots. The host can add bots and set their level, change house rules, lock the room, remove players and pass the host role on.
 - **Invites:** `https://<site>/?room=CODE`. The lobby has **Copy invite link**, plus **Share** where the device supports it. Older `#/join/CODE` links still work.
 - **After a match:** the host can **Play again** (same seats and rules) or go **Back to the lobby** (change rules or seats first).
-- **Limits:** the server caps the number of rooms (`MAX_ROOMS`) and keeps incoming messages small.
+- **Limits:** the server caps the number of rooms (`MAX_ROOMS`, and `MAX_ROOMS_PER_IP` = 20 open rooms per network address) and keeps incoming messages small. After 20 wrong room codes in a minute (`MAX_WRONG_CODES`), an address can't join by code until the minute is over.
 
 ## Seats, reconnects and bots standing in
 
@@ -74,5 +74,8 @@ Six fixed emojis (`REACTIONS`). Anything else is refused. The server rate limits
 
 - Every payload is validated on the server (`rooms/validate.ts`), and rule changes go through `resolveRuleConfig`, which refuses unknown keys and values.
 - Clients only ever get their own `PlayerView`, never other hands or the deck.
-- Match seeds are 128 random bits from `crypto.getRandomValues`.
+- Match seeds are 128 random bits from `crypto.getRandomValues`. Room codes and player ids come from it too.
+- Limits are counted per address, read from Cloudflare's `cf-connecting-ip` header (Render sits behind Cloudflare), or the socket's own address without it. `x-forwarded-for` isn't used, because clients can fake it.
+- `room:resume` gives the same answer for an unknown room and an unknown token, so it can't be used to test codes.
+- A bot's thinking time counts from the last move, so reconnecting over and over can't hold up the game.
 - Seat tokens are per tab and never shown to other players.

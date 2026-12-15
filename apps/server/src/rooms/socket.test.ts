@@ -8,15 +8,24 @@ import type {
   ServerToClientEvents,
 } from '@least-count/protocol';
 import { createApp, type App } from '../app';
+import { systemClock } from './clock';
+import { MAX_ROOMS_PER_IP } from './RoomManager';
+import { MAX_WRONG_CODES, WRONG_CODE_WINDOW_MS } from './socket';
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 let app: App;
 let url: string;
+/** Moves the server's clock forward. */
+let skippedMs = 0;
 const clients: Client[] = [];
 
 beforeEach(async () => {
-  app = createApp({ corsOrigins: [] });
+  skippedMs = 0;
+  app = createApp({
+    corsOrigins: [],
+    clock: { ...systemClock, now: () => Date.now() + skippedMs },
+  });
   await new Promise<void>((resolve) => app.http.listen(0, resolve));
   url = `http://localhost:${(app.http.address() as AddressInfo).port}`;
 });
@@ -28,8 +37,12 @@ afterEach(async () => {
 });
 
 /** A connected client that remembers the last room state it was sent. */
-async function client() {
-  const socket: Client = connect(url, { transports: ['websocket'], forceNew: true });
+async function client(ip?: string) {
+  const socket: Client = connect(url, {
+    transports: ['websocket'],
+    forceNew: true,
+    ...(ip ? { extraHeaders: { 'cf-connecting-ip': ip } } : {}),
+  });
   clients.push(socket);
   const state: {
     room: RoomView | null;
@@ -209,5 +222,59 @@ describe('rooms over Socket.io', () => {
     expect(a.state.reactions).toEqual(expected);
     expect(outsider.state.reactions).toEqual([]);
     expect(idle.state.reactions).toEqual([]);
+  });
+
+  it('refuses joins from an address that keeps guessing codes, for a minute', async () => {
+    const host = await client('1.1.1.1');
+    const { code } = ok(
+      await host.socket.emitWithAck('room:create', { name: 'A', token: token(1) }),
+    );
+    const guesser = await client('2.2.2.2');
+    for (let i = 0; i < MAX_WRONG_CODES; i++) {
+      const miss = await guesser.socket.emitWithAck('room:join', {
+        code: 'ZZZZZ',
+        name: 'B',
+        token: token(2),
+      });
+      expect(miss).toMatchObject({ error: 'No room with that code. Check it and try again' });
+    }
+    const join = { code, name: 'B', token: token(2) };
+    // Even the right code, and from a new connection, but only for that address.
+    const again = await client('2.2.2.2');
+    expect(await again.socket.emitWithAck('room:join', join)).toMatchObject({
+      error: 'Too many wrong codes. Wait a minute and try again',
+    });
+    const friend = await client('3.3.3.3');
+    ok(await friend.socket.emitWithAck('room:join', { ...join, token: token(3) }));
+
+    skippedMs = WRONG_CODE_WINDOW_MS;
+    ok(await again.socket.emitWithAck('room:join', join));
+  });
+
+  it("doesn't reveal through resume whether a room exists", async () => {
+    const a = await client();
+    const { code } = ok(await a.socket.emitWithAck('room:create', { name: 'A', token: token(1) }));
+    const b = await client();
+    const real = await b.socket.emitWithAck('room:resume', { code, token: token(2) });
+    const fake = await b.socket.emitWithAck('room:resume', { code: 'ZZZZZ', token: token(2) });
+    expect(real.ok).toBe(false);
+    expect(fake).toEqual(real);
+  });
+
+  it('caps the open rooms of one address, counting an IPv6 network as one', async () => {
+    const create = { name: 'A', token: token(1) };
+    const rooms = [];
+    for (let i = 0; i < MAX_ROOMS_PER_IP; i++) {
+      const c = await client(`2001:db8:1:2:${i}::1`);
+      ok(await c.socket.emitWithAck('room:create', create));
+      rooms.push(c);
+    }
+    const extra = await client('2001:db8:1:2:ffff::1');
+    expect((await extra.socket.emitWithAck('room:create', create)).ok).toBe(false);
+    const elsewhere = await client('2001:db8:1:3::1');
+    ok(await elsewhere.socket.emitWithAck('room:create', create));
+
+    ok(await rooms[0]!.socket.emitWithAck('room:leave'));
+    ok(await extra.socket.emitWithAck('room:create', create));
   });
 });

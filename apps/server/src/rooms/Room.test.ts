@@ -242,6 +242,33 @@ describe('playing', () => {
     expect(after.phase !== 'AWAITING_ACTION' || after.currentPlayerId !== bot).toBe(true);
   });
 
+  it.each([
+    ['resuming', () => {}],
+    ['dropping and resuming', (room: Room, guest: PlayerId) => room.disconnect(guest)],
+  ])("can't be stalled by a player %s over and over", (_name, before) => {
+    const { room, host } = makeRoom();
+    const guest = room.join(T2, 'B');
+    room.addBot(host, 'medium');
+    room.update(host, { config: { turnTimerSeconds: 0 } });
+    room.start(host);
+    const bot = room.view(host).seats[2]!.id;
+    for (const id of [host, guest]) {
+      const [card] = room.view(id).game!.hand;
+      room.act(id, { type: 'DROP', cardIds: [card!.id] });
+      if (room.view(id).game!.phase === 'AWAITING_DRAW') {
+        room.act(id, { type: 'DRAW', source: 'closed' });
+      }
+    }
+    expect(room.view(host).game!.currentPlayerId).toBe(bot);
+    // A drop (1 s) and a draw (0.65 s), with a nudge every 500 ms.
+    for (let i = 0; i < 4; i++) {
+      before(room, guest);
+      room.resume(T2);
+      vi.advanceTimersByTime(500);
+    }
+    expect(room.view(host).game!.currentPlayerId).not.toBe(bot);
+  });
+
   it('rejects moves out of turn with a readable error', () => {
     const { room, host } = makeRoom();
     const guest = room.join(T2, 'B');

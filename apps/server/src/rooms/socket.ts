@@ -1,8 +1,9 @@
+import { getRandomValues } from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import type { PlayerId } from '@least-count/engine';
 import type { Ack, ClientToServerEvents, ServerToClientEvents } from '@least-count/protocol';
 import { systemClock, type Clock } from './clock';
-import { RoomError, type Room } from './Room';
+import { RoomError, SEAT_GONE, type Room } from './Room';
 import { RoomManager } from './RoomManager';
 import {
   parseAction,
@@ -29,6 +30,25 @@ export interface RoomServerOptions {
   random?: () => number;
 }
 
+/** Wrong room codes one address may try per window, so open rooms can't be found by guessing. */
+export const MAX_WRONG_CODES = 20;
+export const WRONG_CODE_WINDOW_MS = 60_000;
+
+/** Like Math.random, but unpredictable: room codes are what keeps strangers out of a room. */
+const secureRandom = () => getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+
+/**
+ * Who to count limits against. Render sits behind Cloudflare, which sets `cf-connecting-ip` itself;
+ * clients can fake `x-forwarded-for`.
+ */
+function clientIp(socket: GameSocket): string {
+  const header = socket.handshake.headers['cf-connecting-ip'];
+  const ip = typeof header === 'string' ? header : socket.handshake.address;
+  // shortcut: an IPv6 home owns a whole /64, so count its first four groups. A `::` inside them
+  // splits that home into several; parse the address fully if that gets abused.
+  return ip.includes('.') ? ip : ip.split(':').slice(0, 4).join(':');
+}
+
 /**
  * Connects Socket.io to the rooms. Each socket sits in at most one seat; every room change sends
  * each connected player their own `RoomView`.
@@ -38,9 +58,29 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
   const sockets = new Map<string, GameSocket>();
   const key = (code: string, playerId: PlayerId) => `${code}:${playerId}`;
 
+  const clock = options.clock ?? systemClock;
+  /** Wrong codes per address in the current window. */
+  const wrongCodes = new Map<string, number>();
+  let windowStartedAt = clock.now();
+
+  /** The room with this code, for someone who isn't in it yet. */
+  function findRoom(code: string, ip: string): Room {
+    if (clock.now() - windowStartedAt >= WRONG_CODE_WINDOW_MS) {
+      wrongCodes.clear();
+      windowStartedAt = clock.now();
+    }
+    const wrong = wrongCodes.get(ip) ?? 0;
+    // Checked before the lookup, so a right guess is refused too.
+    if (wrong >= MAX_WRONG_CODES) {
+      throw new RoomError('Too many wrong codes. Wait a minute and try again');
+    }
+    if (!manager.get(code)) wrongCodes.set(ip, wrong + 1);
+    return manager.require(code);
+  }
+
   const manager = new RoomManager({
-    clock: options.clock ?? systemClock,
-    random: options.random ?? Math.random,
+    clock,
+    random: options.random ?? secureRandom,
     events: {
       onChange: (room) => {
         for (const playerId of room.connectedHumans()) {
@@ -73,6 +113,8 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
   });
 
   io.on('connection', (socket: GameSocket) => {
+    const ip = clientIp(socket);
+
     /** Wraps a handler: runs it, and replies `{ ok: false, error }` if it throws. */
     function handle<A extends unknown[], R extends object>(
       run: (...args: A) => R | void,
@@ -143,7 +185,7 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
         const token = parseToken(p?.token);
         const name = parseName(p?.name);
         standUp();
-        const room = manager.create({ token, name, avatar: parseAvatar(p?.avatar) });
+        const room = manager.create({ token, name, avatar: parseAvatar(p?.avatar) }, ip);
         sit(room, room.hostId);
         return { code: room.code };
       }),
@@ -154,7 +196,7 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
       handle((payload: unknown) => {
         const p = payload as Record<string, unknown> | null;
         const token = parseToken(p?.token);
-        const room = manager.require(parseCode(p?.code));
+        const room = findRoom(parseCode(p?.code), ip);
         if (socket.data.code !== room.code) standUp();
         sit(room, room.join(token, parseName(p?.name), parseAvatar(p?.avatar)));
       }),
@@ -165,7 +207,9 @@ export function attachRooms(io: GameServer, options: RoomServerOptions = {}): Ro
       handle((payload: unknown) => {
         const p = payload as Record<string, unknown> | null;
         const token = parseToken(p?.token);
-        const room = manager.require(parseCode(p?.code));
+        const room = manager.get(parseCode(p?.code));
+        // The same answer as an unknown token, so this can't be used to test room codes.
+        if (!room) throw new RoomError(SEAT_GONE);
         sit(room, room.resume(token));
       }),
     );

@@ -46,6 +46,8 @@ import type { Clock } from './clock';
 /** A rule the caller broke (not the host, wrong time, room full…). The message is shown to the player. */
 export class RoomError extends Error {}
 
+export const SEAT_GONE = 'Your seat in this room is gone';
+
 export interface RoomEvents {
   /** Something visible changed: send every seated player their new view. */
   onChange(room: Room): void;
@@ -104,6 +106,8 @@ export class Room {
   private botRng: RngState = seedRng(0);
   private log: LogEntry[] = [];
   private turnStartedAt = 0;
+  /** When the game last moved on. Bots think from here, so re-arming the timer never adds time. */
+  private stepStartedAt = 0;
   /** Counts matches dealt in this room, so a client can tell a rematch from the match before it. */
   private matchNumber = 0;
   private gameTimer: unknown = null;
@@ -140,7 +144,7 @@ export class Room {
   /** Reclaims a seat after a refresh or a dropped connection. */
   resume(token: string): PlayerId {
     const seat = this.seatByToken(token);
-    if (!seat) throw new RoomError('Your seat in this room is gone');
+    if (!seat) throw new RoomError(SEAT_GONE);
     this.reconnect(seat);
     return seat.id;
   }
@@ -271,6 +275,7 @@ export class Room {
     this.matchNumber++;
     // The first turn starts once the deal animation has played.
     this.turnStartedAt = this.deps.clock.now() + dealAnimationMs(cardsDealt(this.game));
+    this.stepStartedAt = this.turnStartedAt;
     this.changed();
   }
 
@@ -428,6 +433,8 @@ export class Room {
   }
 
   private reconnect(seat: Seat) {
+    // Already here (a second tab, or a repeated resume): nothing changed for the table.
+    if (seat.connected) return;
     this.clearHold(seat);
     seat.connected = true;
     seat.botControlled = false;
@@ -493,11 +500,10 @@ export class Room {
     const after = result.state;
     this.game = after;
     this.log = appendLog(this.log, describeAction(before, action, after));
-    if (turnKey(before) !== turnKey(after)) {
-      // A fresh deal: the first turn starts once the deal animation has played.
-      const grace = action.type === 'NEXT_ROUND' ? dealAnimationMs(cardsDealt(after)) : 0;
-      this.turnStartedAt = this.deps.clock.now() + grace;
-    }
+    // A fresh deal: the first turn starts once the deal animation has played.
+    const grace = action.type === 'NEXT_ROUND' ? dealAnimationMs(cardsDealt(after)) : 0;
+    this.stepStartedAt = this.deps.clock.now() + grace;
+    if (turnKey(before) !== turnKey(after)) this.turnStartedAt = this.stepStartedAt;
     this.changed();
     return null;
   }
@@ -538,13 +544,15 @@ export class Room {
           : step.action.type === 'REENTER'
             ? BOT_DELAY.REENTER
             : BOT_DELAY.default;
-      // After a deal, a bot waits for the animation too before it starts thinking.
-      const grace = game.phase === 'ROUND_END' ? 0 : Math.max(0, this.turnStartedAt - clock.now());
-      this.gameTimer = clock.setTimeout(() => {
-        this.gameTimer = null;
-        this.botRng = step.rng;
-        this.apply(step.action);
-      }, delay + grace);
+      // After a deal, stepStartedAt is still ahead: the bot waits for the animation too.
+      this.gameTimer = clock.setTimeout(
+        () => {
+          this.gameTimer = null;
+          this.botRng = step.rng;
+          this.apply(step.action);
+        },
+        Math.max(0, this.stepStartedAt + delay - clock.now()),
+      );
       return;
     }
 
