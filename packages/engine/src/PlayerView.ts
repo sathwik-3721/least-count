@@ -1,5 +1,11 @@
 import { handTotal } from './AutoScoreEngine';
-import { canPlayerReenter, canShow, getPickableCards, getPlayer } from './LeastCountEngine';
+import {
+  canPlayerReenter,
+  canShow,
+  getPickableCards,
+  getPlayer,
+  isShowTied,
+} from './LeastCountEngine';
 import type { RuleConfig } from './RuleConfig';
 import type {
   Card,
@@ -44,6 +50,8 @@ export interface PlayerView {
   readonly hand: readonly Card[];
   readonly handTotal: number;
   readonly canShow: boolean;
+  /** Your Show this turn tied another player's total, so the round goes on. Only you are told here. */
+  readonly showTied: boolean;
   /** True between rounds if you are eliminated and may still re-enter. */
   readonly canReenter: boolean;
   /** Cards you may take in AWAITING_DRAW (empty otherwise, or when it isn't your turn). */
@@ -97,6 +105,7 @@ export function getPlayerView(
     hand: me.hand,
     handTotal: handTotal(me.hand, state.round.openJoker, state.config),
     canShow: canShow(state, playerId),
+    showTied: isMyTurn && isShowTied(state),
     canReenter: canPlayerReenter(state, playerId),
     pickableCards: isMyTurn ? getPickableCards(state) : [],
     closedCount: state.round.closedPile.length,

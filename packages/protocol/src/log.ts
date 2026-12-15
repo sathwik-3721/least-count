@@ -83,7 +83,12 @@ export function describeAction(before: GameState, action: Action, after: GameSta
 
   switch (action.type) {
     case 'SHOW':
-      entries.push(showEntry(after, action.playerId));
+      // A tied Show that was turned down: everyone hears of it, but not the total or who tied.
+      if (after.phase === 'AWAITING_ACTION') {
+        add(action.playerId, "called Show: it's a tie, play continues", 'show');
+      } else {
+        entries.push(showEntry(after, action.playerId));
+      }
       break;
     case 'TIMEOUT':
       add(action.playerId, 'ran out of time', 'danger');

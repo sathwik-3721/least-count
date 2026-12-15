@@ -85,7 +85,8 @@ export function RulesModal({ open, onClose }: { open: boolean; onClose: () => vo
           <strong className="text-text">Show:</strong> at the start of your turn, if your hand total
           is within the Show limit, call Show to end the round. If you have the lowest total, you
           score 0 and everyone else scores their hand. If anyone ties or beats you, it's a{' '}
-          <span className="text-danger">Bad Show</span>: you take the penalty instead.
+          <span className="text-danger">Bad Show</span>: you take the penalty instead. The host can
+          choose to let play continue on a tie.
         </p>
         <Example caption="3 vs 6, lowest total: Good Show, you score 0">
           <Card size="sm" card={card('D', 1)} />

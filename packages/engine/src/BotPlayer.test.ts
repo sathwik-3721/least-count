@@ -47,6 +47,15 @@ describe('chooseBotAction: general', () => {
     expect(decide(s, level)).toEqual({ type: 'SHOW', playerId: 'a' });
   });
 
+  it.each(ALL)('%s drops after a tied Show instead of calling it again', (level) => {
+    const shown = applyAction(
+      scenario({ hands: { a: ['AS'], b: ['AH'] }, config: { tiedShowContinues: true } }),
+      { type: 'SHOW', playerId: 'a' },
+    );
+    if (!shown.ok) throw new Error(shown.error.message);
+    expect(decide(shown.state, level)?.type).toBe('DROP');
+  });
+
   it.each(ALL)('%s re-enters when it is allowed to', (level) => {
     const shown = applyAction(
       scenario({

@@ -126,6 +126,9 @@ export function TableView(props: TableViewProps) {
   const [scoresOpen, setScoresOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  // The turn whose "It's a tie" message was closed.
+  const [tieSeen, setTieSeen] = useState('');
+  const turn = `${view.roundNumber}:${view.turnNumber}`;
   // The last round whose Show reveal has played. Starts at the current result, so joining or
   // refreshing during a round-end goes straight to the modal.
   const resultRound = view.lastRoundResult?.roundNumber ?? 0;
@@ -434,6 +437,17 @@ export function TableView(props: TableViewProps) {
         }
       >
         <p className="text-text-muted">{props.leaveWarning}</p>
+      </Modal>
+
+      <Modal
+        open={view.showTied && tieSeen !== turn}
+        onClose={() => setTieSeen(turn)}
+        title="It's a tie"
+        actions={<Button onClick={() => setTieSeen(turn)}>Continue</Button>}
+      >
+        <p className="text-text-muted">
+          Another player has the same total as you, so the round continues. Drop a card to carry on.
+        </p>
       </Modal>
 
       {dealing && (

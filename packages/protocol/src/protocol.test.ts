@@ -81,6 +81,20 @@ describe('move log', () => {
     expect(entry!.cue).toBe(entry!.tone === 'show' ? 'show' : 'badShow');
   });
 
+  it('logs a tied Show without the total or who tied', () => {
+    const [a, b] = start.players;
+    const tied: GameState = {
+      ...start,
+      config: { ...DEFAULT_RULES, showLimit: 'any', tiedShowContinues: true },
+      players: [a!, { ...b!, hand: a!.hand }],
+    };
+    const show: Action = { type: 'SHOW', playerId: 'a' };
+    const log = appendLog([], describeAction(tied, show, play(tied, show)));
+    expect(log.map((e) => formatLogEntry(e, 'b', names))).toEqual([
+      "Asha called Show: it's a tie, play continues",
+    ]);
+  });
+
   it('shows a drawn card only to the player who drew it', () => {
     const card = start.players[0]!.hand[0]!;
     const dropped = play(start, { type: 'DROP', playerId: 'a', cardIds: [card.id] });

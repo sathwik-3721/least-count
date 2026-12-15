@@ -73,6 +73,8 @@ export interface RoundState {
   readonly openJoker: StandardCard;
   /** 1 on the first turn of the round. */
   readonly turnNumber: number;
+  /** The last turn on which a tied Show was turned down (`tiedShowContinues`). No second try that turn. */
+  readonly tiedShowTurn?: number;
 }
 
 export type ShowOutcome = 'good' | 'bad';
