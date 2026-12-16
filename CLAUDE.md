@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Git workflow
 
 - PRs go **straight to `main`** (since December 2026; `dev` is retired). Each change gets its own branch, `feat/<name>` or `fix/<name>`, created from an up-to-date `main` (`git fetch`, then `git checkout -b fix/<name> origin/main`). Merging to `main` deploys (see Deploy).
-- **Claude may only check out and create branches.** Never run `git add`, `git commit`, or `git push`; the user does those.
+- **Claude may create branches and commit** (since December 17, 2026). Push or open a PR only when the user asks for it. Never commit to `main` or merge a PR; stage files by name, so unrelated untracked files stay out.
 - At the end of every change, update this file (commands, architecture, status), then stop and wait for the user.
 - **Docs for people** live in `README.md` and `docs/` (game rules, architecture, multiplayer events, bot algorithm, development, deployment, design system; `docs/README.md` is the index). When a change alters something they describe (a rule, an event, a command, deploy behaviour, the bots), update the matching doc in the same change.
 
@@ -107,6 +107,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Hand interactions** (`PlayerArea.tsx`, `useHandDrag.ts`): the hand fans in an arc. The fan rotation and the selected lift sit on an inner layer, because the outer button carries the `layoutId`, and a rotation there would fight the flight to the pile.
   - Drag a card (or the selection it belongs to) onto the open pile, or flick it upward, to drop. Drag a card down from the closed pile or a pickable card to draw. Taps and the buttons still work.
   - `dropLabel()` (`game/view.ts`) gives the Drop button its text. `showNeedsHold()` turns Show into a hold when the limit is "any" and the hand is over 10.
+- **Hand feedback** (`PlayerArea`): one badge per card, in this order: "+" (same rank as your pick), a tick (matches the pile, `Prefs.matchMarks`, default on), "New" (`drawnCardId()`; `TableView` keeps it until your next drop). The hand-total block says "7 over" or ticks the Show limit, so a greyed-out Show explains itself.
 - **Sound and haptics** (issue #33): `game/sound.ts` makes short Web Audio tones (no files, one shared `AudioContext` per page, woken by `unlockAudio` on every tap or key, which also recovers after iOS suspends it) and wraps `navigator.vibrate`. `game/useGameFeedback.ts` drives them from `TableView`:
   - Moves come from the log's typed `cue` (`LogCue` in `protocol/src/log.ts`, set in `describeAction`, never parsed from text): drop, matching drop, draw, Show, Bad Show and the match win (your own only, `cueFor`). When one move writes several entries, only the last cue plays.
   - Your turn starting (`yourTurn`, so not during the deal) chimes and buzzes; the last 5 s of **your** timer tick, with a buzz at 5. Any Show buzzes.
@@ -270,4 +271,6 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Emerald Royale redesign** on `feat/emerald-royale` (PR to `main`), not yet committed: palette, 12 avatars (solo and online), 3 card backs, the match-end winner screen, and Home/Lobby polish. Checks: 259 tests, typecheck, lint, format and build pass; preview and Home checked in headless Chrome. Not yet checked by eye: the table, lobby and match end at 360 px and in landscape, two-tab online play, or the networked smoke.
 - **Tied Show rule** on `fix/tied-show` (PR to `main`), not yet committed: `tiedShowContinues`, the "It's a tie" pop-up and the Moves line. Hard bots still count a tie as a Bad Show risk when the rule is on.
 - **Code-scanning fixes** on `fix/code-scanning` (PR to `main`), not yet committed: alerts #2 (resume stalled bots), #4 (rooms per address), #6 and #7 (wrong-code limit, crypto room codes). Alert #1 was already fixed by issue #43. After the deploy, check that a faked `cf-connecting-ip` doesn't dodge the limit and that two networks don't share one.
+- **Nine UI/UX improvements** in three PRs (part of issue #55): hand feedback (#64), help for new players (#65, #66), smoother online play.
+  - Part 1 on `feat/hand-feedback` (PR to `main`): "New" and matching-card badges, the reason Show is off, and the "You're out" wording. On phones the Drop button drops "· no draw", which pushed Show off a 360 px screen. Checks: 276 tests, typecheck, lint, format and build pass; looked at in headless Chrome at 360×740, 844×390 and 1280×800.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

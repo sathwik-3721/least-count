@@ -14,6 +14,7 @@ describe('parsePrefs', () => {
       tableTheme: 'felt',
       muteReactions: false,
       sound: true,
+      matchMarks: true,
       orientation: 'auto',
       avatar: 0,
       cardBack: 'emerald',
@@ -33,6 +34,12 @@ describe('parsePrefs', () => {
     expect(parsePrefs({}).sound).toBe(true);
     expect(parsePrefs({ sound: false }).sound).toBe(false);
     expect(parsePrefs({ sound: 'off' }).sound).toBe(true);
+  });
+
+  it('keeps the matching-card marks on unless they were turned off', () => {
+    expect(parsePrefs({}).matchMarks).toBe(true);
+    expect(parsePrefs({ matchMarks: false }).matchMarks).toBe(false);
+    expect(parsePrefs({ matchMarks: 'no' }).matchMarks).toBe(true);
   });
 
   it("keeps the reactions mute, off unless it's exactly true", () => {

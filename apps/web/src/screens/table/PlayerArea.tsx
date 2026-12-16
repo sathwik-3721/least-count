@@ -1,8 +1,9 @@
 import { useRef, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { Card as CardData, PlayerView } from '@least-count/engine';
+import { isWithinShowLimit, type Card as CardData, type PlayerView } from '@least-count/engine';
 import {
   dropLabel,
+  isMatchingSelection,
   isWildIn,
   playerById,
   sameRankIds,
@@ -34,6 +35,10 @@ export interface HandDragHandlers {
 export interface PlayerAreaProps {
   view: PlayerView;
   fourColor: boolean;
+  /** Tick the cards that match the pile, on your turn. */
+  matchMarks?: boolean;
+  /** The card you drew last, tagged "New". */
+  newCardId?: string | null;
   selected: readonly CardData[];
   onToggle: (card: CardData) => void;
   onDrop: () => void;
@@ -68,6 +73,8 @@ function fanFor(cards: number) {
 export function PlayerArea({
   view,
   fourColor,
+  matchMarks = false,
+  newCardId = null,
   selected,
   onToggle,
   onDrop,
@@ -91,6 +98,9 @@ export function PlayerArea({
   const label = dropLabel(view, selected);
   const limit = view.config.showLimit;
   const canShowNow = canSelect && view.canShow;
+  // Nothing to explain with no limit, and a tied Show was just turned down whatever the total.
+  const explainShow = limit !== 'any' && !dealing && !view.showTied;
+  const lowEnough = explainShow && isWithinShowLimit(view.handTotal, limit);
   // A drag ends with a click on the same card; this swallows it so the drag doesn't also toggle.
   const dragged = useRef(false);
   const mid = (hand.length - 1) / 2;
@@ -130,6 +140,18 @@ export function PlayerArea({
             const isSelected = selectedIds.has(card.id);
             const hint = hints.has(card.id);
             const wild = isWildIn(view, card);
+            const matches = matchMarks && canSelect && isMatchingSelection(view, [card]);
+            const isNew = card.id === newCardId;
+            // One badge per card, the most useful first.
+            const mark = hint
+              ? 'same'
+              : isSelected
+                ? null
+                : matches
+                  ? 'match'
+                  : isNew
+                    ? 'new'
+                    : null;
             // -1 at the left end of the fan, 0 in the middle, 1 at the right end.
             const t = mid === 0 ? 0 : (i - mid) / mid;
             const arch = t * t * fan.arch;
@@ -141,7 +163,7 @@ export function PlayerArea({
                 type="button"
                 disabled={!canSelect}
                 aria-pressed={isSelected}
-                aria-label={`${cardAccessibleName(card, wild)}${hint ? ', same rank as your pick' : ''}`}
+                aria-label={`${cardAccessibleName(card, wild)}${isNew ? ', just drawn' : ''}${matches ? ', matches the pile' : ''}${hint ? ', same rank as your pick' : ''}`}
                 onPointerDown={() => (dragged.current = false)}
                 onClick={() => {
                   if (dragged.current) return;
@@ -186,16 +208,25 @@ export function PlayerArea({
                   transition={SPRING_UI}
                 >
                   <AnimatePresence>
-                    {hint && (
+                    {mark && (
                       <motion.span
+                        key={mark}
                         aria-hidden
                         initial={{ opacity: 0, y: 4, scale: 0.9 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.9 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute -top-5 left-1/2 z-10 -ml-2.5 grid size-5 place-items-center rounded-full bg-valid text-xs font-extrabold text-bg shadow-card"
+                        className="pointer-events-none absolute inset-x-0 -top-5 z-10 flex justify-center"
                       >
-                        +
+                        <span
+                          className={`grid h-5 min-w-5 place-items-center rounded-full text-xs font-extrabold shadow-card ${
+                            mark === 'new'
+                              ? 'bg-primary px-1.5 text-on-primary'
+                              : 'bg-valid text-bg'
+                          }`}
+                        >
+                          {mark === 'same' ? '+' : mark === 'match' ? <CheckIcon /> : 'New'}
+                        </span>
                       </motion.span>
                     )}
                   </AnimatePresence>
@@ -220,9 +251,18 @@ export function PlayerArea({
           <div className="numeric flex shrink-0 flex-col leading-tight whitespace-nowrap landscape-short:order-1">
             <span className="text-xs text-text-muted">Your hand</span>
             {/* Counts up from 0 once your cards are dealt. */}
-            <AnimatedNumber value={dealing ? 0 : view.handTotal} className="text-2xl font-bold" />
-            <span className="text-xs text-text-muted">
+            <span className="flex items-baseline gap-1.5">
+              <AnimatedNumber value={dealing ? 0 : view.handTotal} className="text-2xl font-bold" />
+              {explainShow && !lowEnough && (
+                <span className="text-xs text-text-muted">{view.handTotal - limit} over</span>
+              )}
+            </span>
+            <span
+              className={`flex items-center gap-1 text-xs ${lowEnough ? 'font-semibold text-valid' : 'text-text-muted'}`}
+            >
+              {lowEnough && <CheckIcon />}
               Show at {limit === 'any' ? 'any total' : `≤ ${limit}`}
+              {lowEnough && <span className="sr-only">: low enough</span>}
             </span>
           </div>
           <div className="flex min-w-0 items-center gap-2 landscape-short:order-3">
@@ -263,7 +303,11 @@ export function PlayerArea({
                         <span className="max-sm:hidden">{label.text}</span>
                       </>
                     ) : (
-                      label.text
+                      // Phones: the tick says it's a match, and the full text would push Show off.
+                      <>
+                        {label.text.replace(' · no draw', '')}
+                        {label.matching && <span className="max-sm:hidden"> · no draw</span>}
+                      </>
                     )}
                   </motion.span>
                 </AnimatePresence>
@@ -363,7 +407,7 @@ function StatusLine({
   const yourTurn = !dealing && current?.id === view.you;
   let text: string;
   if (dealing) text = 'Dealing…';
-  else if (spectating) text = "You're out. The bots play on.";
+  else if (spectating) text = "You're out. Watching the rest of the match.";
   else if (!yourTurn) text = current ? `${current.name} is playing…` : '';
   else if (view.phase === 'AWAITING_DRAW') {
     const from = playerById(view, view.openPile.at(-2)?.playerId ?? null)?.name;

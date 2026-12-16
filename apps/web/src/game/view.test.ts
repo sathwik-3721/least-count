@@ -9,6 +9,7 @@ import {
 import { HUMAN_ID, startSoloGame } from './solo';
 import {
   dealOrder,
+  drawnCardId,
   dropLabel,
   sameRankIds,
   scoreHistory,
@@ -61,6 +62,19 @@ describe('sameRankIds', () => {
     const hand = [card('S9'), card('H9'), card('D4')];
     expect([...sameRankIds(hand, [card('S9')])]).toEqual(['0-H9']);
     expect(sameRankIds(hand, []).size).toBe(0);
+  });
+});
+
+describe('drawnCardId', () => {
+  const hand = [card('S9'), card('H4')];
+  it('finds the drawn card, wherever it lands in the hand', () => {
+    expect(drawnCardId(hand, [card('S9'), card('D2'), card('H4')])).toBe('0-D2');
+    // A timeout drops and draws in one step.
+    expect(drawnCardId(hand, [card('D2'), card('H4')])).toBe('0-D2');
+  });
+  it('is null after a drop, or when nothing changed', () => {
+    expect(drawnCardId(hand, [card('H4')])).toBeNull();
+    expect(drawnCardId(hand, hand)).toBeNull();
   });
 });
 

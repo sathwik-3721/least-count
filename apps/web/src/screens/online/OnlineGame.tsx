@@ -49,6 +49,7 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
       view={game}
       log={room.log}
       fourColor={prefs.fourColor}
+      matchMarks={prefs.matchMarks}
       tableTheme={prefs.tableTheme}
       orientation={prefs.orientation}
       sound={{ on: prefs.sound, onChange: (sound) => onPrefsChange({ ...prefs, sound }) }}

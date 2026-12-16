@@ -39,6 +39,14 @@ export function isMatchingSelection(view: PlayerView, cards: readonly Card[]): b
   );
 }
 
+/**
+ * The card that joined your hand between two views of one round (a draw), or null if none did.
+ * Dropping only removes cards, so it clears the mark.
+ */
+export function drawnCardId(before: readonly Card[], after: readonly Card[]): string | null {
+  return after.find((c) => !before.some((b) => b.id === c.id))?.id ?? null;
+}
+
 /** A hint (solo) in words: the cards it picked are selected too, so the text names them. */
 export function hintText(view: PlayerView, action: Action): string | null {
   const labels = (ids: readonly string[], from: readonly Card[]) =>

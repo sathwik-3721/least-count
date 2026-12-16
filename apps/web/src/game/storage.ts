@@ -33,6 +33,8 @@ export interface Prefs {
   readonly muteReactions: boolean;
   /** Game sounds and vibration. On unless turned off. */
   readonly sound: boolean;
+  /** On your turn, tick the cards in your hand that match the pile (they skip the draw). */
+  readonly matchMarks: boolean;
   /** Locks the screen this way at the table where the browser allows it, or asks to turn. */
   readonly orientation: TableOrientation;
   /** Your avatar, 0 to AVATAR_COUNT - 1, in solo and online play. */
@@ -52,6 +54,7 @@ export const DEFAULT_PREFS: Prefs = {
   tableTheme: 'felt',
   muteReactions: false,
   sound: true,
+  matchMarks: true,
   orientation: 'auto',
   avatar: 0,
   cardBack: 'emerald',
@@ -113,6 +116,7 @@ export function parsePrefs(data: unknown): Prefs {
       : DEFAULT_PREFS.tableTheme,
     muteReactions: d.muteReactions === true,
     sound: d.sound !== false,
+    matchMarks: d.matchMarks !== false,
     orientation: TABLE_ORIENTATIONS.includes(d.orientation as TableOrientation)
       ? (d.orientation as TableOrientation)
       : DEFAULT_PREFS.orientation,

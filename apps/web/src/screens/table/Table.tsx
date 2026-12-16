@@ -37,6 +37,7 @@ export function Table({
       view={view}
       log={game.log}
       fourColor={prefs.fourColor}
+      matchMarks={prefs.matchMarks}
       tableTheme={prefs.tableTheme}
       orientation={prefs.orientation}
       sound={{ on: prefs.sound, onChange: (sound) => onPrefsChange({ ...prefs, sound }) }}

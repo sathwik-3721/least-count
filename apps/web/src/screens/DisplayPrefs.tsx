@@ -45,6 +45,15 @@ export function DisplayPrefs({ prefs, onPrefsChange, showReactions = false }: Di
         ]}
         onChange={(fourColor) => onPrefsChange({ ...prefs, fourColor })}
       />
+      <Segmented
+        label="Mark cards that match the pile"
+        value={prefs.matchMarks}
+        options={[
+          { value: false, label: 'Off' },
+          { value: true, label: 'On' },
+        ]}
+        onChange={(matchMarks) => onPrefsChange({ ...prefs, matchMarks })}
+      />
       <fieldset>
         <legend className="mb-2 text-sm text-text-muted">Card back</legend>
         <div className="flex gap-3">
