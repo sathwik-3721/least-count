@@ -198,11 +198,25 @@ export function TableView(props: TableViewProps) {
     : [];
   const spectating = playing && isOut(view);
 
+  // Online: your move, until the server answers. Its cards dim at once, and further moves are
+  // ignored (the ref catches a double tap before the next render).
+  const [pending, setPending] = useState<ClientAction | null>(null);
+  const pendingRef = useRef(false);
+
   const tips = props.tips;
   const tip = yourTurn && tips ? tipFor(view, tips.seen) : null;
   /** Your move. Making one while a tip is up means it has done its job. */
   const act = (move: ClientAction) => {
+    if (pendingRef.current) return false;
     const result = props.act(move);
+    if (typeof result !== 'boolean') {
+      pendingRef.current = true;
+      setPending(move);
+      void result.finally(() => {
+        pendingRef.current = false;
+        setPending(null);
+      });
+    }
     if (tip) void Promise.resolve(result).then((ok) => ok && tips?.onSeen(tip.id));
     return result;
   };
@@ -375,6 +389,13 @@ export function TableView(props: TableViewProps) {
                   ? (card) => void act({ type: 'DRAW', source: 'open', cardId: card.id })
                   : undefined
               }
+              pendingDraw={
+                pending?.type !== 'DRAW'
+                  ? null
+                  : pending.source === 'open'
+                    ? pending.cardId
+                    : 'closed'
+              }
               dropZoneRef={dropZone}
               dropHint={
                 dragLabel && handDrag.drag
@@ -425,6 +446,7 @@ export function TableView(props: TableViewProps) {
           fourColor={fourColor}
           matchMarks={props.matchMarks ?? false}
           newCardId={drawn.cardId}
+          pending={pending}
           selected={liveSelected}
           onToggle={(card) => {
             props.clearError();

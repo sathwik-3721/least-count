@@ -11,6 +11,8 @@ export interface PilesProps {
   /** Set when it's your turn to draw. */
   onDrawClosed?: (() => void) | undefined;
   onTakeOpen?: ((card: CardData) => void) | undefined;
+  /** Online: the draw the server hasn't answered yet ('closed', or a pickable card's id). */
+  pendingDraw?: string | null;
   /** The open pile, as the target for cards dragged from the hand. */
   dropZoneRef?: Ref<HTMLDivElement> | undefined;
   /** While cards are dragged from the hand: what releasing them would do. */
@@ -29,6 +31,7 @@ export function Piles({
   fourColor,
   onDrawClosed,
   onTakeOpen,
+  pendingDraw = null,
   dropZoneRef,
   dropHint,
   dealing = false,
@@ -103,7 +106,7 @@ export function Piles({
             <Card
               faceDown
               size="fluid"
-              className={`${CARD_W} relative ${onDrawClosed ? 'shadow-glow-valid' : ''}`}
+              className={`${CARD_W} relative ${onDrawClosed ? 'shadow-glow-valid' : ''} ${pendingDraw === 'closed' ? 'brightness-60' : ''}`}
             />
             {onDrawClosed && (
               <span
@@ -153,6 +156,7 @@ export function Piles({
               fourColor={fourColor}
               pickable={onTakeOpen ? pickableIds : undefined}
               onPick={onTakeOpen}
+              pendingId={pendingDraw}
             />
           )}
           {top && (
@@ -206,6 +210,7 @@ function DropGroupView({
   highlight = false,
   pickable,
   onPick,
+  pendingId = null,
 }: {
   cards: readonly CardData[];
   label: string;
@@ -215,6 +220,7 @@ function DropGroupView({
   highlight?: boolean;
   pickable?: Set<string> | undefined;
   onPick?: ((card: CardData) => void) | undefined;
+  pendingId?: string | null;
 }) {
   const dragged = useRef(false);
   const anyPickable = cards.some((c) => pickable?.has(c.id)) && onPick !== undefined;
@@ -234,7 +240,7 @@ function DropGroupView({
             <Card
               card={card}
               size="fluid"
-              className={`${CARD_W} ${canPick ? 'shadow-glow-valid' : ''}`}
+              className={`${CARD_W} ${canPick ? 'shadow-glow-valid' : ''} ${card.id === pendingId ? 'brightness-60' : ''}`}
               wild={wild}
               fourColor={fourColor}
             />

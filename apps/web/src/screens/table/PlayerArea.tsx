@@ -23,6 +23,7 @@ import {
   SPRING_UI,
   TimerRing,
 } from '../../ui';
+import type { ClientAction } from '@least-count/protocol';
 import { pointOf, type Point } from './useHandDrag';
 
 /** Drag-to-drop wiring from the table. Leave out and the hand is tap-only. */
@@ -39,6 +40,8 @@ export interface PlayerAreaProps {
   matchMarks?: boolean;
   /** The card you drew last, tagged "New". */
   newCardId?: string | null;
+  /** Online: your move, while the server hasn't answered yet. */
+  pending?: ClientAction | null;
   selected: readonly CardData[];
   onToggle: (card: CardData) => void;
   onDrop: () => void;
@@ -75,6 +78,7 @@ export function PlayerArea({
   fourColor,
   matchMarks = false,
   newCardId = null,
+  pending = null,
   selected,
   onToggle,
   onDrop,
@@ -93,7 +97,8 @@ export function PlayerArea({
   const canSelect = yourTurn && view.phase === 'AWAITING_ACTION';
   const canAct = view.phase === 'AWAITING_ACTION' || view.phase === 'AWAITING_DRAW';
   const hand = sortHand(view.hand);
-  const selectedIds = new Set(selected.map((c) => c.id));
+  const pendingIds = pending?.type === 'DROP' ? pending.cardIds : [];
+  const selectedIds = new Set([...selected.map((c) => c.id), ...pendingIds]);
   const hints = sameRankIds(hand, selected);
   const label = dropLabel(view, selected);
   const limit = view.config.showLimit;
@@ -233,7 +238,7 @@ export function PlayerArea({
                   <Card
                     card={card}
                     size="fluid"
-                    className="w-16 sm:w-20 md:w-24 landscape-short:w-12"
+                    className={`w-16 sm:w-20 md:w-24 landscape-short:w-12 ${pendingIds.includes(card.id) ? 'brightness-60' : ''}`}
                     selected={isSelected}
                     lift={false}
                     wild={wild}
@@ -313,7 +318,12 @@ export function PlayerArea({
                 </AnimatePresence>
               </span>
             </Button>
-            <ShowButton view={view} canShowNow={canShowNow} onShow={onShow} />
+            <ShowButton
+              view={view}
+              canShowNow={canShowNow}
+              pending={pending?.type === 'SHOW'}
+              onShow={onShow}
+            />
           </div>
         </div>
       )}
@@ -355,15 +365,18 @@ export function PlayerArea({
 function ShowButton({
   view,
   canShowNow,
+  pending,
   onShow,
 }: {
   view: PlayerView;
   canShowNow: boolean;
+  pending: boolean;
   onShow: () => void;
 }) {
   const hold = canShowNow && showNeedsHold(view);
   return (
     <motion.div
+      className={`transition-[filter] duration-150 ${pending ? 'brightness-60' : ''}`}
       animate={canShowNow ? { scale: [1, 1.06, 1] } : { scale: 1 }}
       transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
     >

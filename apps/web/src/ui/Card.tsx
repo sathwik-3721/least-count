@@ -62,7 +62,7 @@ export function Card({
       viewBox="0 0 100 140"
       role="img"
       aria-label={cardAccessibleName(showBack ? undefined : card, wild)}
-      className={`aspect-[5/7] h-auto shrink-0 rounded-[8%/5.7%] transition-[transform,box-shadow] duration-150 ease-out ${SIZES[size]} ${glow} ${selected && lift ? '-translate-y-3' : ''} ${className}`}
+      className={`aspect-[5/7] h-auto shrink-0 rounded-[8%/5.7%] transition-[transform,box-shadow,filter] duration-150 ease-out ${SIZES[size]} ${glow} ${selected && lift ? '-translate-y-3' : ''} ${className}`}
     >
       {showBack ? (
         <CardBack style={back ?? chosenBack} />

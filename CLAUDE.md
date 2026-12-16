@@ -166,6 +166,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Reactions are fire-and-forget: they never touch room state, the move log or `onChange`. `RoomEvents.onReaction` carries them, and `socket.ts` emits only to that room's seated sockets.
   - Web: `useOnline` keeps `reactions` (one per player, cleared after `REACTION_SHOW_MS`, with an `id` so a repeat replays) and a `react()` action. `screens/table/Reactions.tsx` has `ReactionBubble` (pop in under 300 ms, float up, fade; instant under reduced motion) and `ReactionTray` (header **React** button, six emojis, mute checkbox). `TableView` takes an optional `reactions` prop, so solo play has none.
   - `Prefs.muteReactions` (in `lc.prefs.v1`) hides other players' reactions; your own still show. It's in the tray and in the lobby's `DisplayPrefs` (`showReactions`). Emoji names for screen readers are in `game/reactions.ts`.
+- **Pending moves:** `TableView` wraps `act`. When it returns a promise (online), the move's cards (or SHOW) dim at once and further moves are ignored until the server answers. It isn't a predicted move: nothing lands until the new state arrives, which the server sends before its ack.
 - **Clock skew:** the server sends `turnElapsedMs`, not a timestamp. The client adds it to the moment the state arrived, so timers look right whatever each device's clock says.
 - **Web:**
   - `net/useOnline.ts` holds the one socket for the online screens, resumes the saved room on every (re)connect, and turns requests into promises (8 s timeout).
@@ -278,4 +279,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **Nine UI/UX improvements** in three PRs (part of issue #55): hand feedback (#64), help for new players (#65, #66), smoother online play.
   - Part 1 on `feat/hand-feedback` (PR to `main`): "New" and matching-card badges, the reason Show is off, and the "You're out" wording. On phones the Drop button drops "· no draw", which pushed Show off a 360 px screen. Checks: 276 tests, typecheck, lint, format and build pass; looked at in headless Chrome at 360×740, 844×390 and 1280×800.
   - Part 2 on `feat/new-player-help` (PR to `main`): How to play in the lobby and at the table, Bad Show names, first-game tips. Checked in headless Chrome at 360×740, 844×390 and 1280×800. Not checked by eye: the Show tip and the Bad Show wording.
+  - Part 3 on `feat/smoother-online` (PR to `main`): Ready between rounds (#69), and pending moves (#67).
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)
