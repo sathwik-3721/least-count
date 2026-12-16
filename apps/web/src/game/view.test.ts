@@ -16,6 +16,7 @@ import {
   scoreHistory,
   showNeedsHold,
   soloAvatars,
+  tipFor,
 } from './view';
 
 const deck = buildDeck(1);
@@ -115,6 +116,30 @@ describe('badShowText', () => {
   it('says so when it was a tie', () => {
     expect(text(HUMAN_ID, 4, 4, 9)).toBe('Ravi also had 4: penalty +25.');
     expect(text('Ravi', 4, 4, 9)).toBe('You also had 4: penalty +25.');
+  });
+});
+
+describe('tipFor', () => {
+  const yours = { currentPlayerId: HUMAN_ID, phase: 'AWAITING_ACTION', canShow: false } as const;
+
+  it('fits the moment of your turn', () => {
+    expect(tipFor(viewWith(yours), [])?.id).toBe('drop');
+    expect(tipFor(viewWith({ ...yours, phase: 'AWAITING_DRAW' }), [])?.id).toBe('draw');
+    expect(tipFor(viewWith({ ...yours, canShow: true }), [])?.id).toBe('show');
+  });
+
+  it('stays quiet once seen, on other turns and between rounds', () => {
+    expect(tipFor(viewWith(yours), ['drop'])).toBeNull();
+    expect(tipFor(viewWith({ ...yours, currentPlayerId: 'bot-1' }), [])).toBeNull();
+    expect(tipFor(viewWith({ ...yours, phase: 'ROUND_END' }), [])).toBeNull();
+  });
+
+  it('follows the Tied Show rule', () => {
+    const show = { ...yours, canShow: true };
+    const config = { ...DEFAULT_RULES, tiedShowContinues: true };
+    expect(tipFor(viewWith(show), [])?.text).toContain('as low or lower');
+    expect(tipFor(viewWith({ ...show, config }), [])?.text).not.toContain('as low');
+    expect(tipFor(viewWith({ ...show, config, hand: [] }), [])?.text).toContain('as low or lower');
   });
 });
 

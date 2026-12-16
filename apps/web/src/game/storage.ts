@@ -8,6 +8,7 @@ import {
 import { AVATAR_COUNT } from '@least-count/protocol';
 import { CARD_BACKS, type CardBackStyle } from '../ui/cardBackStyle';
 import { HUMAN_ID, type SoloGame, type SoloSetup } from './solo';
+import { TIP_IDS, type TipId } from './view';
 
 /**
  * Saved between visits (localStorage): the last solo setup and personal preferences.
@@ -39,6 +40,8 @@ export interface Prefs {
   readonly orientation: TableOrientation;
   /** Your avatar, 0 to AVATAR_COUNT - 1, in solo and online play. */
   readonly avatar: number;
+  /** First-game tips already shown on this device. */
+  readonly tipsSeen: readonly TipId[];
   /** The design on the back of every card. */
   readonly cardBack: CardBackStyle;
 }
@@ -58,6 +61,7 @@ export const DEFAULT_PREFS: Prefs = {
   orientation: 'auto',
   avatar: 0,
   cardBack: 'emerald',
+  tipsSeen: [],
 };
 
 type Store = 'local' | 'session';
@@ -127,6 +131,9 @@ export function parsePrefs(data: unknown): Prefs {
     cardBack: CARD_BACKS.includes(d.cardBack as CardBackStyle)
       ? (d.cardBack as CardBackStyle)
       : DEFAULT_PREFS.cardBack,
+    tipsSeen: Array.isArray(d.tipsSeen)
+      ? TIP_IDS.filter((t) => (d.tipsSeen as unknown[]).includes(t))
+      : [],
   };
 }
 

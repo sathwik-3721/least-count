@@ -68,6 +68,35 @@ export function badShowText(view: PlayerView, result: RoundResult): string {
   return `${what}: penalty +${caller.points}.`;
 }
 
+/** First-game tips, one for each thing a turn can ask of you. Each shows until it's been seen. */
+export const TIP_IDS = ['drop', 'draw', 'show'] as const;
+export type TipId = (typeof TIP_IDS)[number];
+
+/** The tip that fits this moment of your turn, or null if there's none or you've seen it. */
+export function tipFor(
+  view: PlayerView,
+  seen: readonly TipId[],
+): { id: TipId; text: string } | null {
+  if (view.currentPlayerId !== view.you) return null;
+  let id: TipId;
+  let text: string;
+  if (view.phase === 'AWAITING_DRAW') {
+    id = 'draw';
+    text = 'Take a low card from the open pile, or try your luck with the closed one.';
+  } else if (view.phase !== 'AWAITING_ACTION') {
+    return null;
+  } else if (view.canShow) {
+    id = 'show';
+    // An empty-handed caller gets a Bad Show on a tie whatever the rule.
+    const tieIsSafe = view.config.tiedShowContinues && view.hand.length > 0;
+    text = `You can call Show. If anyone is ${tieIsSafe ? 'lower' : 'as low or lower'}, you get a penalty.`;
+  } else {
+    id = 'drop';
+    text = 'Drop your highest cards first. Cards of the same rank can go together.';
+  }
+  return seen.includes(id) ? null : { id, text };
+}
+
 /** A hint (solo) in words: the cards it picked are selected too, so the text names them. */
 export function hintText(view: PlayerView, action: Action): string | null {
   const labels = (ids: readonly string[], from: readonly Card[]) =>

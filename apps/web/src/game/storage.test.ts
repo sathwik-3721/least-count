@@ -18,6 +18,7 @@ describe('parsePrefs', () => {
       orientation: 'auto',
       avatar: 0,
       cardBack: 'emerald',
+      tipsSeen: [],
     });
   });
 
@@ -45,6 +46,11 @@ describe('parsePrefs', () => {
   it("keeps the reactions mute, off unless it's exactly true", () => {
     expect(parsePrefs({ muteReactions: true }).muteReactions).toBe(true);
     expect(parsePrefs({ muteReactions: 'yes' }).muteReactions).toBe(false);
+  });
+
+  it('keeps the tips already seen, and drops anything else', () => {
+    expect(parsePrefs({ tipsSeen: ['draw', 'nope', 3] }).tipsSeen).toEqual(['draw']);
+    expect(parsePrefs({ tipsSeen: 'draw' }).tipsSeen).toEqual([]);
   });
 
   it('keeps a valid table theme and drops anything else', () => {

@@ -28,7 +28,9 @@ import {
   isWildIn,
   logText,
   opponentsInSeatOrder,
+  tipFor,
   toggleSelection,
+  type TipId,
 } from '../../game/view';
 import {
   AlertIcon,
@@ -36,6 +38,7 @@ import {
   CloseIcon,
   EASE_OUT,
   fractionLeft,
+  HintIcon,
   Modal,
   Pill,
   RotateIcon,
@@ -94,6 +97,8 @@ export interface TableViewProps {
   hint?: (() => Action | null) | undefined;
   /** Solo only: finish the match instantly once you're out. */
   skipToEnd?: (() => void) | undefined;
+  /** First-game tips: which ones this device has shown. Leave out for none. */
+  tips?: { seen: readonly TipId[]; onSeen: (id: TipId) => void } | undefined;
   /** A banner above the table, e.g. "Reconnecting…". */
   notice?: string | null | undefined;
   leaveWarning: string;
@@ -122,7 +127,7 @@ function seatPosition(i: number, n: number): CSSProperties {
 }
 
 export function TableView(props: TableViewProps) {
-  const { view, log, fourColor, act } = props;
+  const { view, log, fourColor } = props;
   const [selected, setSelected] = useState<CardData[]>([]);
   // A hint stays up until the view changes (any move, yours or a bot's).
   const [hint, setHint] = useState<{ view: PlayerView; text: string } | null>(null);
@@ -190,6 +195,15 @@ export function TableView(props: TableViewProps) {
     ? selected.filter((c) => view.hand.some((h) => h.id === c.id))
     : [];
   const spectating = playing && isOut(view);
+
+  const tips = props.tips;
+  const tip = yourTurn && tips ? tipFor(view, tips.seen) : null;
+  /** Your move. Making one while a tip is up means it has done its job. */
+  const act = (move: ClientAction) => {
+    const result = props.act(move);
+    if (tip) void Promise.resolve(result).then((ok) => ok && tips?.onSeen(tip.id));
+    return result;
+  };
 
   const timerSeconds = view.config.turnTimerSeconds;
   const now = useNow(playing && timerSeconds > 0);
@@ -396,6 +410,14 @@ export function TableView(props: TableViewProps) {
             </div>
           </>
         )}
+        {/* Over the foot of the felt, so the table doesn't move when a tip comes and goes. */}
+        <div role="status" className="pointer-events-none relative z-30 h-0">
+          {tip && (
+            <div className="absolute inset-x-3 bottom-1 flex justify-center">
+              <TableTip key={tip.id} text={tip.text} onDismiss={() => tips?.onSeen(tip.id)} />
+            </div>
+          )}
+        </div>
         <PlayerArea
           view={view}
           fourColor={fourColor}
@@ -565,6 +587,32 @@ function OrientationHint({
         </button>
       </span>
     </div>
+  );
+}
+
+/** A first-game tip. It goes away for good when closed, or once you've made the move. */
+function TableTip({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  return (
+    <motion.p
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: EASE_OUT }}
+      className="pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl border border-gold bg-panel-raised py-1 pr-1 pl-3 text-left text-sm text-text shadow-card"
+    >
+      <HintIcon className="shrink-0 text-lg text-primary" />
+      <span>
+        <span className="sr-only">Tip: </span>
+        {text}
+      </span>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Close tip"
+        className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-text-muted transition-transform duration-150 ease-out hover:text-text active:scale-[0.97]"
+      >
+        <CloseIcon />
+      </button>
+    </motion.p>
   );
 }
 

@@ -40,6 +40,10 @@ export function Table({
       matchMarks={prefs.matchMarks}
       tableTheme={prefs.tableTheme}
       orientation={prefs.orientation}
+      tips={{
+        seen: prefs.tipsSeen,
+        onSeen: (id) => onPrefsChange({ ...prefs, tipsSeen: [...prefs.tipsSeen, id] }),
+      }}
       sound={{ on: prefs.sound, onChange: (sound) => onPrefsChange({ ...prefs, sound }) }}
       botLevels={game.bots}
       avatars={avatars}

@@ -50,6 +50,7 @@ Helpers that aren't components go in separate files (for example `cardText.ts`),
 
 - **Easing tokens** in `@theme`: `--ease-out` (entering, press feedback), `--ease-in-out` (moving on screen), `--ease-drawer`. The matching curves and springs for Motion are in `ui/motion.ts`.
 - Everything pressable scales to 0.97 on press. Animate only `transform` and `opacity`, keep UI motion under 300 ms, and make exits faster than entrances.
+- First-game tips float over the foot of the felt (gold edge, lightbulb, close button), so the table never shifts. Each shows once per device.
 - Cards in your hand carry at most one badge: **+** (same rank as your pick), a tick (matches the pile, so no draw; can be turned off in Your display) or **New** (the card you just drew, until your next drop).
 - Cards use their engine id as a Motion `layoutId`, so a card glides from your hand to the pile and from the pile into a hand.
 - The deal animation and Show reveal are timed with the server: the first turn of a round starts only after the deal has played.
