@@ -47,7 +47,7 @@ function renderAll(game: SoloGame): string {
       onSkipToEnd={noop}
       error={null}
     />,
-    <Scoreboard key="s" view={view} log={game.log} />,
+    <Scoreboard key="s" view={view} log={game.log} onShowRules={noop} />,
     ...opponentsInSeatOrder(view).map((p) => (
       <Seat
         key={p.id}
@@ -129,6 +129,7 @@ describe('table rendering', () => {
     expect(final).toContain('Final standings');
     // The score history, in the Scores panel and at match end, reaches the last round.
     expect(final).toContain('Score history');
+    expect(final).toMatch(/<button[^>]*>How to play<\/button>/);
     expect(final).toContain(`Round ${game.state.round.number}</span>`);
     expect([...phases]).toEqual(
       expect.arrayContaining(['AWAITING_ACTION', 'AWAITING_DRAW', 'ROUND_END']),

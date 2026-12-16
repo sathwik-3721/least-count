@@ -169,6 +169,7 @@ describe('online screens', () => {
     expect(guest).not.toContain('Add a bot');
     expect(guest).not.toContain('Remove ');
     expect(guest).toContain('Waiting for Asha to deal');
+    for (const html of [host, guest]) expect(html).toMatch(/<button[^>]*>How to play<\/button>/);
   });
 
   function playingRoom(): RoomView {
