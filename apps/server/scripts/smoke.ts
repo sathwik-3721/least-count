@@ -126,8 +126,12 @@ async function main() {
       acted = true;
     }
     if (!acted && game.phase === 'ROUND_END') {
-      ok('next round', await host.socket.emitWithAck('game:nextRound'));
-      log(`round ${game.roundNumber} scored, dealing the next`);
+      for (const p of players) ok('ready', await p.socket.emitWithAck('game:nextRound'));
+      const next = host.state.room?.game;
+      if (next?.roundNumber !== game.roundNumber + 1) {
+        throw new Error('everyone was ready, but the next round was not dealt');
+      }
+      log(`round ${game.roundNumber} scored, everyone ready, next round dealt`);
     }
     await new Promise((r) => setTimeout(r, acted ? 30 : 200));
   }

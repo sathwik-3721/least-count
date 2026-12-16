@@ -142,9 +142,10 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - A closed-pile draw also carries `privateText` ("drew 4♦"). `logFor()` strips it from everyone else's copy, so never send the raw log.
 - **`Room`** (`server/src/rooms/Room.ts`) owns one room: seats, host settings and the running match. It has no Socket.io code.
   - Time, randomness and outgoing events are injected (`Clock`, `random`, `RoomEvents`), so `Room.test.ts` drives everything with Vitest fake timers.
-  - One game timer moves the match on: a bot's move (after a thinking delay), the human turn timer (TIMEOUT), or the next deal `NEXT_ROUND_SECONDS` after a Show. `scheduleGameTimer()` re-arms it after every change; a bot's delay counts from `stepStartedAt` (the last move), so re-arming never adds time.
+  - One game timer moves the match on: a bot's move (after a thinking delay), the human turn timer (TIMEOUT), or the next deal `NEXT_ROUND_SECONDS` after a Show (sooner if everyone is ready). `scheduleGameTimer()` re-arms it after every change; a bot's delay counts from `stepStartedAt` (the last move), so re-arming never adds time.
   - Rule breaks throw `RoomError`, whose message goes back to the player. Anything else is logged and answered with a generic error.
   - Only `view(playerId)` leaves the room. `state` is for tests.
+- **Ready between rounds:** `game:nextRound` means "I'm ready", from anyone seated (it kept its old host-only name so cached old clients still work). `dealIfReady()` deals once every connected person is in `ready` (`RoomView.ready`); `disconnect` and `afterHumanLeft` call it too, so nobody who left holds up the table. Don't call it from `changed()`: bot re-entries pass through there mid-deal.
 - **Seats and reconnects:** each browser tab keeps a secret token in `sessionStorage` (`web/src/net/session.ts`), so a refresh resumes the same seat (`room:resume`), and each tab is its own player.
   - A dropped player's seat is held for `SEAT_HOLD_SECONDS` (60). After that, a lobby seat is freed; mid-game, a Medium bot plays the seat (`botControlled`) until the player returns.
   - Leaving mid-game, or being removed by the host (allowed only once disconnected), turns the seat into a bot for good: engine seats can't change mid-match.
@@ -171,7 +172,7 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - `screens/online/Online.tsx` picks the entry form, the lobby or `OnlineGame`.
 - **One table for both modes:** `screens/table/TableView.tsx` only shows a `PlayerView` and reports `ClientAction`s.
   - `Table.tsx` (solo) and `OnlineGame.tsx` (online) drive it.
-  - Differences come in as props: `nextRound` only for whoever may deal, `seatNotes` for offline players, and the `matchEnd` buttons.
+  - Differences come in as props: `ready` (who has tapped Ready; solo has none, so its button just deals), `seatNotes` for offline players, and the `matchEnd` buttons.
 - **Invite links** are `?room=CODE` (`inviteLink()`). Older `#/join/CODE` links still work. `inviteCodeFromLocation()` in `net/session.ts` reads both and validates them with `isValidRoomCode`.
   - On start, `App.tsx` checks in this order: an invite opens Join with the code filled in, then a saved solo match, then a saved room (resume), then home. An effect strips the invite from the URL (not the state initializer, which StrictMode runs twice).
   - The lobby has a one-click **Copy invite link** button, plus **Share** where `navigator.share` exists.

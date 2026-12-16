@@ -7,6 +7,7 @@ Online play runs through Socket.io rooms on the game server. The browser and ser
 - **Codes:** 5 characters from an alphabet that avoids look-alikes (no 0/O, 1/I/L), for example `K7QXP`.
 - **Seats:** 2 to 8, people and bots. The host can add bots and set their level, change house rules, lock the room, remove players and pass the host role on.
 - **Invites:** `https://<site>/?room=CODE`. The lobby has **Copy invite link**, plus **Share** where the device supports it. Older `#/join/CODE` links still work.
+- **Between rounds:** everyone can tap **Ready**. The next round deals when every connected person is ready, or after 12 seconds. Nobody can skip the pause for the others, and a player who drops or leaves doesn't hold it up.
 - **After a match:** the host can **Play again** (same seats and rules) or go **Back to the lobby** (change rules or seats first).
 - **Limits:** the server caps the number of rooms (`MAX_ROOMS`, and `MAX_ROOMS_PER_IP` = 20 open rooms per network address) and keeps incoming messages small. After 20 wrong room codes in a minute (`MAX_WRONG_CODES`), an address can't join by code until the minute is over.
 
@@ -45,7 +46,7 @@ Every client request takes an acknowledgement callback and gets back `{ ok: true
 | `room:kick` `{ playerId }` | Host | Remove a bot or player (lobby), or hand a disconnected player's seat to a bot (mid-game) |
 | `room:transferHost` `{ playerId }` | Host | Make someone else host |
 | `game:start` | Host | Deal the first match |
-| `game:nextRound` | Host | Deal the next round now instead of waiting for the countdown |
+| `game:nextRound` | Anyone | "I'm ready" between rounds. Deals once every connected person is ready, or when the countdown ends |
 | `game:rematch` | Host | After a match: a new match with the same seats and rules |
 | `game:backToLobby` | Host | After a match: everyone back to the lobby |
 | `game:action` `ClientAction` | Seated | A move: `SHOW`, `DROP { cardIds }`, `DRAW { source }`, `REENTER` |
@@ -61,7 +62,7 @@ Every client request takes an acknowledgement callback and gets back `{ ok: true
 
 ## What a player receives: `RoomView`
 
-`code`, `you`, `hostId`, `locked`, `status` (`lobby` or `playing`), `config`, `seats`, `matchNumber`, `turnElapsedMs`, and:
+`code`, `you`, `hostId`, `locked`, `status` (`lobby` or `playing`), `config`, `seats`, `matchNumber`, `ready` (who has tapped Ready between rounds), `turnElapsedMs`, and:
 
 - `game`: **your** `PlayerView` of the match, never the full state.
 - `log`: the move log, with other players' private text (the card they drew) removed.

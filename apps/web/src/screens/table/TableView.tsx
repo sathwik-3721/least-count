@@ -49,7 +49,7 @@ import { DealAnimation } from './DealAnimation';
 import { Piles } from './Piles';
 import { PlayerArea } from './PlayerArea';
 import { ReactionBubble, ReactionTray } from './Reactions';
-import { RoundEndModal } from './RoundEndModal';
+import { RoundEndModal, type RoundReady } from './RoundEndModal';
 import { Scoreboard } from './Scoreboard';
 import { Seat } from './Seat';
 import { ShowReveal } from './ShowReveal';
@@ -91,8 +91,10 @@ export interface TableViewProps {
   act: (move: ClientAction) => boolean | Promise<boolean>;
   error: string | null;
   clearError: () => void;
-  /** Deal the next round now. Leave out when you can't (online, not the host). */
-  nextRound?: (() => void) | undefined;
+  /** Solo: deal the next round now. Online: you're ready for it. */
+  nextRound: () => void;
+  /** Online only: who is ready for the next round. */
+  ready?: RoundReady | undefined;
   /** Solo only: what the Medium bot would do in your place, or null when it's not your move. */
   hint?: (() => Action | null) | undefined;
   /** Solo only: finish the match instantly once you're out. */
@@ -540,6 +542,7 @@ export function TableView(props: TableViewProps) {
             endedAt={props.turnStartedAt}
             countdownRunning={props.countdownRunning}
             onNextRound={props.nextRound}
+            ready={props.ready}
             onReenter={() => void act({ type: 'REENTER' })}
             onSeeResults={() => setShowFinal(true)}
           />
