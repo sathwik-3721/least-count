@@ -146,7 +146,7 @@ export function RoundEndModal({
                 ease: EASE_OUT,
                 x: { delay: 0.35, duration: 0.35 },
               }}
-              className={`relative flex flex-col gap-2 overflow-hidden rounded-xl border p-2 ${
+              className={`relative flex shrink-0 flex-col gap-2 overflow-hidden rounded-xl border p-2 ${
                 isCaller ? (good ? 'border-valid' : 'border-danger') : 'border-panel-border'
               } bg-panel-raised`}
             >
