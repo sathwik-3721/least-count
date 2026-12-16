@@ -5,10 +5,10 @@ import {
   dropLabel,
   isMatchingSelection,
   isWildIn,
-  playerById,
   sameRankIds,
   showNeedsHold,
   sortHand,
+  turnStatus,
 } from '../../game/view';
 import {
   AlertIcon,
@@ -115,6 +115,9 @@ export function PlayerArea({
     // Sideways on a phone it's one row: hand total, the hand, then the buttons.
     <section
       aria-label="Your hand"
+      // Takes the keyboard focus after your move, so the next Tab starts at your cards.
+      data-hand
+      tabIndex={-1}
       className="flex flex-col items-center gap-3 px-2 pb-safe landscape-short:grid landscape-short:grid-cols-[auto_minmax(0,1fr)_auto] landscape-short:gap-x-4 landscape-short:gap-y-0 landscape-short:pb-1"
     >
       <StatusLine
@@ -200,16 +203,16 @@ export function PlayerArea({
                   rotateY: { duration: 0.28, ease: EASE_OUT, delay: i * 0.04 },
                 }}
                 style={{ zIndex: isSelected ? 20 + i : i }}
-                className="relative -ml-(--overlap) rounded-lg first:ml-0 enabled:cursor-grab disabled:cursor-default"
+                className="group relative -ml-(--overlap) rounded-lg first:ml-0 enabled:cursor-grab disabled:cursor-default"
               >
                 {/* The fan and the lift live on an inner layer, so the card's flight to the pile
                     (layoutId on the button) isn't fighting a rotation. */}
                 <motion.div
-                  className="relative origin-bottom"
+                  // The press is CSS: Motion's whileTap would make this layer a second Tab stop.
+                  className="relative origin-bottom transition-[scale] duration-150 ease-out group-enabled:group-active:scale-[0.97]"
                   initial={false}
                   animate={{ rotate: t * fan.degrees, y: arch + (isSelected ? -16 : 0) }}
                   whileHover={canSelect ? { y: arch + (isSelected ? -18 : -6) } : {}}
-                  whileTap={canSelect ? { scale: 0.97 } : {}}
                   transition={SPRING_UI}
                 >
                   <AnimatePresence>
@@ -416,26 +419,13 @@ function StatusLine({
   secondsLeft: number | null;
   timerFraction: number | null;
 }) {
-  const current = playerById(view, view.currentPlayerId);
-  const yourTurn = !dealing && current?.id === view.you;
-  let text: string;
-  if (dealing) text = 'Dealing…';
-  else if (spectating) text = "You're out. Watching the rest of the match.";
-  else if (!yourTurn) text = current ? `${current.name} is playing…` : '';
-  else if (view.phase === 'AWAITING_DRAW') {
-    const from = playerById(view, view.openPile.at(-2)?.playerId ?? null)?.name;
-    text = from
-      ? `Draw from the closed pile, or take one of ${from}'s cards`
-      : 'Draw from the closed pile';
-  } else if (view.hand.length === 0) text = 'Your hand is empty: call Show';
-  else
-    text = view.canShow ? 'Your turn: drop, or call Show' : 'Your turn: tap or drag cards to drop';
+  const yourTurn = !dealing && !spectating && view.currentPlayerId === view.you;
+  const text = dealing ? 'Dealing…' : turnStatus(view);
   const urgent = secondsLeft !== null && secondsLeft <= 5;
 
   return (
-    <p
-      aria-live="polite"
-      className={`flex min-h-7 items-center gap-2 text-center text-sm transition-colors duration-200 landscape-short:col-span-3 landscape-short:min-h-6 landscape-short:justify-self-center ${yourTurn ? 'font-semibold text-primary' : 'text-text'}`}
+    <div
+      className={`flex min-h-8 items-center gap-2 rounded-2xl border px-3 text-center text-sm transition-colors duration-200 landscape-short:col-span-3 landscape-short:min-h-6 landscape-short:justify-self-center ${yourTurn ? 'border-primary bg-panel font-semibold text-primary' : 'border-transparent text-text'}`}
     >
       {yourTurn && secondsLeft !== null && (
         <motion.span
@@ -455,7 +445,11 @@ function StatusLine({
           {secondsLeft}s
         </motion.span>
       )}
-      {text}
-    </p>
+      {/* Only your own turns are read out (the moves say the rest), and never the countdown. */}
+      <span aria-live={yourTurn || spectating ? 'polite' : 'off'}>{text}</span>
+      <span role="alert" className="sr-only">
+        {yourTurn && urgent ? '5 seconds left' : ''}
+      </span>
+    </div>
   );
 }

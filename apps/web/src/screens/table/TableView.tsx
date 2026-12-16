@@ -1,4 +1,11 @@
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
   Action,
@@ -208,6 +215,7 @@ export function TableView(props: TableViewProps) {
   /** Your move. Making one while a tip is up means it has done its job. */
   const act = (move: ClientAction) => {
     if (pendingRef.current) return false;
+    refocus.current = root.current?.contains(document.activeElement) ?? false;
     const result = props.act(move);
     if (typeof result !== 'boolean') {
       pendingRef.current = true;
@@ -220,6 +228,20 @@ export function TableView(props: TableViewProps) {
     if (tip) void Promise.resolve(result).then((ok) => ok && tips?.onSeen(tip.id));
     return result;
   };
+
+  // Your move removes or disables the control that had the keyboard focus. Pass it on (to the pile
+  // if you draw next, else to your hand), or a keyboard player starts again from the top.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const active = document.activeElement;
+    if (active && active !== document.body && !active.matches(':disabled')) return;
+    const next =
+      root.current?.querySelector<HTMLElement>('[data-deal-origin]:enabled') ??
+      root.current?.querySelector<HTMLElement>('[data-hand]');
+    next?.focus({ preventScroll: true });
+  }, [view]);
 
   const timerSeconds = view.config.turnTimerSeconds;
   const now = useNow(playing && timerSeconds > 0);
@@ -301,19 +323,26 @@ export function TableView(props: TableViewProps) {
   return (
     <div
       ref={root}
+      // A held Enter must not also press whatever gets the focus next.
+      onKeyDown={(event) => {
+        if (event.repeat && event.key === 'Enter') event.preventDefault();
+      }}
       className={`flex h-dvh overflow-hidden px-safe ${props.tableTheme === 'vip' ? 'felt-vip' : ''}`}
     >
-      <div className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-2 px-3 pt-safe landscape-short:pt-0 landscape-short:[&_button]:py-1.5">
-          <Button variant="ghost" onClick={() => setLeaveOpen(true)}>
+          <Button variant="ghost" className="max-sm:px-2" onClick={() => setLeaveOpen(true)}>
             Leave
           </Button>
-          <p
-            aria-live="polite"
-            className="min-w-0 flex-1 truncate text-center text-sm text-text-muted"
-          >
-            <span className="numeric mr-2 font-semibold text-text">Round {view.roundNumber}</span>
+          <div className="min-w-0 flex-1 truncate text-center text-sm text-text-muted">
+            <h1 className="numeric inline font-sans font-semibold tracking-normal text-text sm:mr-2">
+              Round {view.roundNumber}
+            </h1>
             <LatestMove id={latest?.id} text={latestText} className="hidden sm:inline" />
+          </div>
+          {/* Each move is read out once, on every layout. */}
+          <p aria-live="polite" className="sr-only">
+            {latestText}
           </p>
           {props.sound && (
             <SoundToggle
@@ -331,7 +360,7 @@ export function TableView(props: TableViewProps) {
           )}
           <Button
             variant="ghost"
-            className="md:hidden landscape-short:inline-flex"
+            className="max-sm:px-2 md:hidden landscape-short:inline-flex"
             onClick={() => setScoresOpen(true)}
           >
             Scores
@@ -479,7 +508,7 @@ export function TableView(props: TableViewProps) {
             })
           }
         />
-      </div>
+      </main>
 
       {drawerOpen && (
         // The drawer owns the height; the Moves list inside it is what scrolls.

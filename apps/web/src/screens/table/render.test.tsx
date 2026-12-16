@@ -129,6 +129,7 @@ describe('table rendering', () => {
     expect(final).toContain('Final standings');
     // The score history, in the Scores panel and at match end, reaches the last round.
     expect(final).toContain('Score history');
+    expect(final).toMatch(/<h1[^>]*tabindex="-1"/);
     expect(final).toMatch(/<button[^>]*>How to play<\/button>/);
     expect(final).toContain(`Round ${game.state.round.number}</span>`);
     expect([...phases]).toEqual(
@@ -167,7 +168,6 @@ describe('table rendering', () => {
     expect(render({ handTotal: 12 })).toContain('7 over');
     expect(render({ handTotal: 5 })).toContain('low enough');
     expect(render({ handTotal: 5, showTied: true })).not.toContain('low enough');
-    expect(render({}, { spectating: true })).toContain('Watching the rest of the match');
   });
 
   it('renders the home and setup screens', () => {

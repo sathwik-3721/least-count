@@ -17,6 +17,7 @@ import {
   showNeedsHold,
   soloAvatars,
   tipFor,
+  turnStatus,
 } from './view';
 
 const deck = buildDeck(1);
@@ -140,6 +141,39 @@ describe('tipFor', () => {
     expect(tipFor(viewWith(show), [])?.text).toContain('as low or lower');
     expect(tipFor(viewWith({ ...show, config }), [])?.text).not.toContain('as low');
     expect(tipFor(viewWith({ ...show, config, hand: [] }), [])?.text).toContain('as low or lower');
+  });
+});
+
+describe('turnStatus', () => {
+  const yours = { currentPlayerId: HUMAN_ID, phase: 'AWAITING_ACTION', canShow: false } as const;
+  const start = { playerId: null, cards: [card('S5')] };
+  const mine = { playerId: HUMAN_ID, cards: [card('S9')] };
+
+  it.each<[string, Partial<PlayerView>, string]>([
+    ['your move', yours, 'Your turn: tap or drag cards to drop'],
+    ['Show is open', { ...yours, canShow: true }, 'Your turn: drop, or call Show'],
+    ['after a tied Show', { ...yours, showTied: true }, 'It was a tie: drop a card to play on'],
+    ['an empty hand', { ...yours, canShow: true, hand: [] }, 'Your hand is empty: call Show'],
+    [
+      'drawing over the start card',
+      { ...yours, phase: 'AWAITING_DRAW', openPile: [start, mine] },
+      'Draw from the closed pile',
+    ],
+    ["someone else's turn", { ...yours, currentPlayerId: 'bot1' }, 'Ravi is playing…'],
+  ])('says what to do: %s', (_name, patch, text) => {
+    expect(turnStatus(viewWith(patch))).toBe(text);
+  });
+
+  it('names whose cards you can take, and says when you are out', () => {
+    const openPile = [{ playerId: 'bot1', cards: [card('S5')] }, mine];
+    expect(turnStatus(viewWith({ ...yours, phase: 'AWAITING_DRAW', openPile }))).toContain(
+      "one of Ravi's cards",
+    );
+    const base = viewWith({});
+    const players = base.players.map((p) =>
+      p.id === HUMAN_ID ? { ...p, status: 'eliminated' as const } : p,
+    );
+    expect(turnStatus({ ...base, players, canReenter: false })).toContain("You're out");
   });
 });
 

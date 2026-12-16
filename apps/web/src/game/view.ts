@@ -97,6 +97,24 @@ export function tipFor(
   return seen.includes(id) ? null : { id, text };
 }
 
+/** What the table is waiting for, in words: the line over your hand. */
+export function turnStatus(view: PlayerView): string {
+  if (isOut(view)) return "You're out. Watching the rest of the match.";
+  if (view.currentPlayerId !== view.you) {
+    const current = playerById(view, view.currentPlayerId);
+    return current ? `${current.name} is playing…` : '';
+  }
+  if (view.phase === 'AWAITING_DRAW') {
+    const from = playerById(view, view.openPile.at(-2)?.playerId ?? null)?.name;
+    return from
+      ? `Draw from the closed pile, or take one of ${from}'s cards`
+      : 'Draw from the closed pile';
+  }
+  if (view.showTied) return 'It was a tie: drop a card to play on';
+  if (view.hand.length === 0) return 'Your hand is empty: call Show';
+  return view.canShow ? 'Your turn: drop, or call Show' : 'Your turn: tap or drag cards to drop';
+}
+
 /** A hint (solo) in words: the cards it picked are selected too, so the text names them. */
 export function hintText(view: PlayerView, action: Action): string | null {
   const labels = (ids: readonly string[], from: readonly Card[]) =>
