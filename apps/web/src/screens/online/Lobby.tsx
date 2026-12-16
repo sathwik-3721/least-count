@@ -85,6 +85,7 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
 
   return (
     <main className="lounge mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 px-4 pt-[max(1.5rem,env(safe-area-inset-top))] sm:pt-10">
+      <h1 className="sr-only">Lobby</h1>
       <header className="flex flex-wrap items-center justify-between gap-4">
         {/* A ticket: dashed gold edge, so the code reads as the thing to share. */}
         <div className="rounded-2xl border border-dashed border-gold/60 bg-glass/60 px-5 py-3">

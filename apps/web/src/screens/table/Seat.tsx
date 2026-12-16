@@ -63,6 +63,7 @@ export function Seat({
     return (
       <div
         data-deal-target={player.id}
+        role="group"
         aria-label={label}
         className={`relative flex items-center gap-1.5 rounded-xl border bg-panel/90 px-1.5 py-1 transition-[box-shadow,border-color,opacity] duration-200 ease-out ${className} ${
           isTurn ? 'border-primary shadow-glow-primary' : 'border-panel-border'
@@ -125,6 +126,7 @@ export function Seat({
   return (
     <div
       data-deal-target={player.id}
+      role="group"
       aria-label={label}
       className={`relative flex flex-col items-center gap-1 rounded-2xl border bg-panel/90 px-2 py-2 transition-[box-shadow,border-color,scale,opacity] duration-200 ease-out ${className} ${
         isTurn ? 'scale-[1.04] border-primary shadow-glow-primary' : 'border-panel-border'

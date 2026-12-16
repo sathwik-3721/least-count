@@ -126,7 +126,12 @@ export function Piles({
 
       {/* Open pile: the last two drops side by side, over a few buried cards */}
       <div className="flex flex-col items-center gap-2 landscape-short:gap-1">
-        <div ref={dropZoneRef} aria-label="Open pile" className="relative flex items-end gap-3">
+        <div
+          ref={dropZoneRef}
+          role="group"
+          aria-label="Open pile"
+          className="relative flex items-end gap-3"
+        >
           {buried.length > 0 && (
             <div aria-hidden className="absolute inset-0 -z-0 flex items-end justify-center">
               {buried.slice(-BURIED_SHOWN).map((card, i) => (

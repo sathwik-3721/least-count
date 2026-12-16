@@ -111,6 +111,11 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
 - **First-game tips:** `tipFor(view, seen)` in `game/view.ts` picks one of `TIP_IDS` (drop, draw, show) for this moment of your turn. `TableView` (`tips` prop) floats it over the foot of the felt, so nothing moves. Closing it or making the move adds it to `Prefs.tipsSeen`, so each shows once per device.
 - **How to play** (`RulesModal`) opens from Home, the lobby's House rules panel and the House rules section of `Scoreboard` (`onShowRules`). `TableView` closes the Scores sheet first, so dialogs never nest.
 - **Bad Show wording:** `badShowText()` in `game/view.ts` names the lowest other hand ("Ravi had 3, you had 4: penalty +25.").
+- **Turn state and accessibility** (#54, #55):
+  - `turnStatus(view)` in `game/view.ts` is the one place that words the current phase. The line over your hand gets a gold outline on your turn.
+  - Live regions: each move once (`TableView`), your own turn (`StatusLine`), and one "5 seconds left" alert. Never put a countdown inside a live region: it would be read every second.
+  - Keyboard focus: a move removes the focused control, so `TableView` passes the focus to the closed pile (if you draw next) or `[data-hand]`. Match end focuses its heading. Don't put Motion's `whileTap` on something inside a button: it makes a second Tab stop.
+  - The table is a `<main>` with the round as its `<h1>`; seats and the open pile are labelled groups.
 - **Sound and haptics** (issue #33): `game/sound.ts` makes short Web Audio tones (no files, one shared `AudioContext` per page, woken by `unlockAudio` on every tap or key, which also recovers after iOS suspends it) and wraps `navigator.vibrate`. `game/useGameFeedback.ts` drives them from `TableView`:
   - Moves come from the log's typed `cue` (`LogCue` in `protocol/src/log.ts`, set in `describeAction`, never parsed from text): drop, matching drop, draw, Show, Bad Show and the match win (your own only, `cueFor`). When one move writes several entries, only the last cue plays.
   - Your turn starting (`yourTurn`, so not during the deal) chimes and buzzes; the last 5 s of **your** timer tick, with a buzz at 5. Any Show buzzes.
@@ -280,4 +285,5 @@ apps/web          @least-count/web: Vite + React 19 + Tailwind v4 + Framer Motio
   - Part 1 on `feat/hand-feedback` (PR to `main`): "New" and matching-card badges, the reason Show is off, and the "You're out" wording. On phones the Drop button drops "· no draw", which pushed Show off a 360 px screen. Checks: 276 tests, typecheck, lint, format and build pass; looked at in headless Chrome at 360×740, 844×390 and 1280×800.
   - Part 2 on `feat/new-player-help` (PR to `main`): How to play in the lobby and at the table, Bad Show names, first-game tips. Checked in headless Chrome at 360×740, 844×390 and 1280×800. Not checked by eye: the Show tip and the Bad Show wording.
   - Part 3 on `feat/smoother-online` (PR to `main`): Ready between rounds (#69), pending moves (#67), and round-result rows that no longer clip a second row of cards. Checked with two headless Chrome players (delayed and refused moves) at 360×740, plus the networked smoke. Not checked: landscape, desktop and real phones.
+- **Issues #54 and #55** on `feat/turn-state-and-a11y` (PR to `main`): see "Turn state and accessibility" above. Found with axe-core and keyboard play in headless Chrome.
 - **Next:** create the Render Blueprint after the merge, then smoke against the live URL, a check on two real devices and a Lighthouse pass. (`dev` is retired.)

@@ -25,21 +25,26 @@ export interface ScoreboardProps {
 export function Scoreboard({ view, log, layout = 'sheet', avatars, onShowRules }: ScoreboardProps) {
   const limit = view.config.eliminationScore;
   const drawer = layout === 'drawer';
+  // In the sheet, the dialog's title is already the h2.
+  const Heading = drawer ? 'h2' : 'h3';
 
   return (
     <div className={`flex flex-col gap-5 ${drawer ? 'h-full min-h-0' : ''}`}>
       {/* The round-by-round table is the scoreboard: its Total column is everyone's score. */}
       <section className="flex shrink-0 flex-col gap-2">
-        <h3 className="text-lg">
+        <Heading className="text-lg">
           Scores{' '}
           <span className="numeric text-sm font-normal text-text-muted">· out at {limit}</span>
-        </h3>
+        </Heading>
         <ScoreHistory view={view} avatars={avatars} />
       </section>
 
       <section className={`flex flex-col gap-2 ${drawer ? 'min-h-24 flex-1' : ''}`}>
-        <h3 className="text-lg">Moves</h3>
+        <Heading className="text-lg">Moves</Heading>
         <ol
+          // Focusable, so the arrow keys can scroll it.
+          tabIndex={0}
+          aria-label="Moves"
           className={`scroll-fade flex flex-col gap-1 overflow-y-auto pb-4 text-sm [scrollbar-gutter:stable] ${drawer ? 'min-h-0 flex-1' : 'max-h-48'}`}
         >
           <AnimatePresence initial={false}>
@@ -76,7 +81,7 @@ export function Scoreboard({ view, log, layout = 'sheet', avatars, onShowRules }
       {/* Always visible: what the table is playing with matters every turn. */}
       <section className="flex shrink-0 flex-col gap-2 border-t border-panel-border pt-4">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg">House rules</h3>
+          <Heading className="text-lg">House rules</Heading>
           {onShowRules && (
             <Button variant="ghost" onClick={onShowRules} className="-my-2 text-sm text-text-muted">
               How to play

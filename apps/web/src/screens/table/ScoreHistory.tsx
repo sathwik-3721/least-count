@@ -40,7 +40,14 @@ export function ScoreHistory({
           Points each round, then the running total. Lowest total wins.
         </p>
       )}
-      <div ref={scroller} className="overflow-x-auto pb-1">
+      <div
+        ref={scroller}
+        // Focusable, so the arrow keys can scroll it.
+        tabIndex={0}
+        role="group"
+        aria-label="Score history"
+        className="overflow-x-auto pb-1"
+      >
         <table className="numeric border-separate border-spacing-0 text-sm">
           <caption className="sr-only">Round points and running totals</caption>
           <thead>

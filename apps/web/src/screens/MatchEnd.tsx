@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import type { BotLevel, PlayerView, PublicPlayer } from '@least-count/engine';
 import { AlertIcon, AnimatedNumber, Avatar, BotIcon, Confetti, EASE_OUT, Panel } from '../ui';
@@ -114,6 +114,9 @@ function WinnerPresentation({
   youWon: boolean;
   rounds: number;
 }) {
+  // The table is gone, and the keyboard focus with it: start here, so the result is read out.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <div className="relative flex flex-col items-center gap-2 text-center">
       <div
@@ -139,7 +142,9 @@ function WinnerPresentation({
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3, duration: 0.3, ease: EASE_OUT }}
       >
-        <h1 className="text-4xl sm:text-5xl">{youWon ? 'You win!' : `${winner.name} wins`}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-4xl outline-none sm:text-5xl">
+          {youWon ? 'You win!' : `${winner.name} wins`}
+        </h1>
         <p className="numeric mt-1 text-text-muted">
           {winner.score} {winner.score === 1 ? 'point' : 'points'} after {rounds}{' '}
           {rounds === 1 ? 'round' : 'rounds'}
