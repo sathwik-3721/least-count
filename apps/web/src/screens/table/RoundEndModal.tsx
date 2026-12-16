@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { cardLabel, isWild, type PlayerView } from '@least-count/engine';
 import { NEXT_ROUND_SECONDS } from '@least-count/protocol';
 import { secondsLeft, useNow } from '../../game/useNow';
-import { playerById } from '../../game/view';
+import { badShowText, playerById } from '../../game/view';
 import {
   AlertIcon,
   AnimatedNumber,
@@ -105,7 +105,7 @@ export function RoundEndModal({
         {callerName} called Show.{' '}
         {good
           ? `Lowest hand: ${callerName === 'You' ? 'you score' : 'they score'} 0.`
-          : `Someone tied or beat ${callerName === 'You' ? 'you' : 'them'}: penalty +${result.players.find((p) => p.playerId === result.callerId)?.points}.`}{' '}
+          : badShowText(view, result)}{' '}
         <span className="text-joker">
           <StarIcon className="inline" /> Open Joker {cardLabel(result.openJoker)}
         </span>

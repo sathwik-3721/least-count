@@ -40,6 +40,7 @@ import {
   Pill,
   RotateIcon,
 } from '../../ui';
+import { RulesModal } from '../RulesModal';
 import { SoundToggle } from '../SoundToggle';
 import { DealAnimation } from './DealAnimation';
 import { Piles } from './Piles';
@@ -127,6 +128,7 @@ export function TableView(props: TableViewProps) {
   const [hint, setHint] = useState<{ view: PlayerView; text: string } | null>(null);
   const [showFinal, setShowFinal] = useState(false);
   const [scoresOpen, setScoresOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [leaveOpen, setLeaveOpen] = useState(false);
   // The turn whose "It's a tie" message was closed.
@@ -253,7 +255,17 @@ export function TableView(props: TableViewProps) {
   const latest = log.at(-1);
   const latestText = latest ? logText(view, latest) : '';
   const scoreboard = (layout: 'drawer' | 'sheet') => (
-    <Scoreboard view={view} log={log} layout={layout} avatars={props.avatars} />
+    <Scoreboard
+      view={view}
+      log={log}
+      layout={layout}
+      avatars={props.avatars}
+      onShowRules={() => {
+        // One dialog at a time: the phone's Scores sheet makes way for the rules.
+        setScoresOpen(false);
+        setRulesOpen(true);
+      }}
+    />
   );
 
   return (
@@ -442,6 +454,8 @@ export function TableView(props: TableViewProps) {
       <Modal open={scoresOpen} onClose={() => setScoresOpen(false)} title="Scores">
         {scoreboard('sheet')}
       </Modal>
+
+      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
 
       <Modal
         open={leaveOpen}

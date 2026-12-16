@@ -8,6 +8,7 @@ import {
   type PlayerId,
   type PlayerView,
   type PublicPlayer,
+  type RoundResult,
 } from '@least-count/engine';
 import { formatLogEntry, freeAvatar, type LogEntry } from '@least-count/protocol';
 
@@ -45,6 +46,26 @@ export function isMatchingSelection(view: PlayerView, cards: readonly Card[]): b
  */
 export function drawnCardId(before: readonly Card[], after: readonly Card[]): string | null {
   return after.find((c) => !before.some((b) => b.id === c.id))?.id ?? null;
+}
+
+/** Why a Show was bad, naming the lowest other hand: "Ravi had 3, you had 4: penalty +25." */
+export function badShowText(view: PlayerView, result: RoundResult): string {
+  const caller = result.players.find((p) => p.playerId === result.callerId)!;
+  const others = result.players.filter((p) => p !== caller);
+  const lowest = Math.min(...others.map((p) => p.handTotal));
+  const nameOf = (id: PlayerId) =>
+    id === view.you ? 'You' : (playerById(view, id)?.name ?? 'Someone');
+  const names = others
+    .filter((p) => p.handTotal === lowest)
+    .map((p) => nameOf(p.playerId))
+    .sort((a, b) => Number(b === 'You') - Number(a === 'You'));
+  const who = new Intl.ListFormat('en').format(names);
+  const callerName = caller.playerId === view.you ? 'you' : nameOf(caller.playerId);
+  const what =
+    lowest === caller.handTotal
+      ? `${who} also had ${lowest}`
+      : `${who} had ${lowest}, ${callerName} had ${caller.handTotal}`;
+  return `${what}: penalty +${caller.points}.`;
 }
 
 /** A hint (solo) in words: the cards it picked are selected too, so the text names them. */

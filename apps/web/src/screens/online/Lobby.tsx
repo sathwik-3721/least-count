@@ -12,6 +12,7 @@ import { RULE_FIELDS } from '../../game/rules';
 import type { Prefs } from '../../game/storage';
 import { inviteLink } from '../../net/session';
 import { DisplayPrefs } from '../DisplayPrefs';
+import { RulesModal } from '../RulesModal';
 import type { Online } from '../../net/useOnline';
 import {
   AlertIcon,
@@ -40,6 +41,7 @@ export interface LobbyProps {
 export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [botLevel, setBotLevel] = useState<BotLevel>('medium');
   const isHost = room.you === room.hostId;
   const host = room.seats.find((s) => s.id === room.hostId);
@@ -179,10 +181,15 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
 
       <Panel glass className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-xl">House rules</h2>
-          {!isHost && (
-            <span className="text-sm text-text-muted">Set by {host?.name ?? 'the host'}</span>
-          )}
+          <div className="flex flex-col">
+            <h2 className="text-xl">House rules</h2>
+            {!isHost && (
+              <span className="text-sm text-text-muted">Set by {host?.name ?? 'the host'}</span>
+            )}
+          </div>
+          <Button variant="ghost" className="text-text-muted" onClick={() => setRulesOpen(true)}>
+            How to play
+          </Button>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {RULE_FIELDS.map((field) => (
@@ -199,6 +206,8 @@ export function Lobby({ room, online, prefs, onPrefsChange }: LobbyProps) {
           ))}
         </div>
       </Panel>
+
+      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
 
       <DisplayPrefs prefs={prefs} onPrefsChange={onPrefsChange} showReactions />
 

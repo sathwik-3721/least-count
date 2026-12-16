@@ -3,7 +3,7 @@ import type { PlayerView } from '@least-count/engine';
 import type { LogEntry } from '@least-count/protocol';
 import { RULE_FIELDS } from '../../game/rules';
 import { logText } from '../../game/view';
-import { EASE_OUT } from '../../ui';
+import { Button, EASE_OUT } from '../../ui';
 import { ScoreHistory } from './ScoreHistory';
 
 export interface ScoreboardProps {
@@ -17,10 +17,12 @@ export interface ScoreboardProps {
    * `sheet`: inside a modal (phones), where Moves gets a fixed height instead.
    */
   layout?: 'drawer' | 'sheet';
+  /** Opens How to play. Leave out and there's no button. */
+  onShowRules?: (() => void) | undefined;
 }
 
 /** Scores, the recent-moves log and the house rules. A drawer on desktop, a modal on mobile. */
-export function Scoreboard({ view, log, layout = 'sheet', avatars }: ScoreboardProps) {
+export function Scoreboard({ view, log, layout = 'sheet', avatars, onShowRules }: ScoreboardProps) {
   const limit = view.config.eliminationScore;
   const drawer = layout === 'drawer';
 
@@ -73,7 +75,14 @@ export function Scoreboard({ view, log, layout = 'sheet', avatars }: ScoreboardP
 
       {/* Always visible: what the table is playing with matters every turn. */}
       <section className="flex shrink-0 flex-col gap-2 border-t border-panel-border pt-4">
-        <h3 className="text-lg">House rules</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-lg">House rules</h3>
+          {onShowRules && (
+            <Button variant="ghost" onClick={onShowRules} className="-my-2 text-sm text-text-muted">
+              How to play
+            </Button>
+          )}
+        </div>
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
           {RULE_FIELDS.map((field) => (
             <div key={field.key} className="contents">

@@ -8,6 +8,7 @@ import {
 } from '@least-count/engine';
 import { HUMAN_ID, startSoloGame } from './solo';
 import {
+  badShowText,
   dealOrder,
   drawnCardId,
   dropLabel,
@@ -75,6 +76,45 @@ describe('drawnCardId', () => {
   it('is null after a drop, or when nothing changed', () => {
     expect(drawnCardId(hand, [card('H4')])).toBeNull();
     expect(drawnCardId(hand, hand)).toBeNull();
+  });
+});
+
+describe('badShowText', () => {
+  const base = viewWith({});
+  const view: PlayerView = {
+    ...base,
+    players: ['Asha', 'Ravi', 'Meera'].map((name, i) => ({
+      ...base.players[0]!,
+      id: i === 0 ? HUMAN_ID : name,
+      name,
+    })),
+  };
+  /** Hand totals for you, Ravi and Meera. */
+  const text = (callerId: string, ...totals: number[]) =>
+    badShowText(view, {
+      roundNumber: 1,
+      callerId,
+      outcome: 'bad',
+      openJoker: view.openJoker,
+      players: view.players.map((p, i) => ({
+        playerId: p.id,
+        hand: [],
+        handTotal: totals[i]!,
+        points: p.id === callerId ? 25 : totals[i]!,
+        scoreAfter: 30,
+        eliminated: false,
+      })),
+    });
+
+  it('names whoever had the lowest hand', () => {
+    expect(text(HUMAN_ID, 4, 3, 9)).toBe('Ravi had 3, you had 4: penalty +25.');
+    expect(text(HUMAN_ID, 4, 3, 3)).toBe('Ravi and Meera had 3, you had 4: penalty +25.');
+    expect(text('Ravi', 2, 4, 2)).toBe('You and Meera had 2, Ravi had 4: penalty +25.');
+  });
+
+  it('says so when it was a tie', () => {
+    expect(text(HUMAN_ID, 4, 4, 9)).toBe('Ravi also had 4: penalty +25.');
+    expect(text('Ravi', 4, 4, 9)).toBe('You also had 4: penalty +25.');
   });
 });
 
