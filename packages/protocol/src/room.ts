@@ -17,7 +17,7 @@ export const ROOM_CODE_LENGTH = 5;
 export const MAX_NAME_LENGTH = 20;
 /** A disconnected player's seat is held this long before a bot takes over (or, in the lobby, it's freed). */
 export const SEAT_HOLD_SECONDS = 60;
-/** Seconds between a Show and the next deal, unless someone starts it early. */
+/** Seconds between a Show and the next deal, unless everyone is ready sooner. */
 export const NEXT_ROUND_SECONDS = 12;
 /**
  * The shuffle-and-deal animation after each deal: a riffle, then one card at a time round the
@@ -129,6 +129,8 @@ export interface RoomView {
   /** Goes up with every match dealt in this room (a rematch included); 0 before the first. */
   readonly matchNumber: number;
   readonly log: readonly LogEntry[];
+  /** Between rounds: who has tapped Ready. The next deal waits for every connected person, or the countdown. */
+  readonly ready: readonly PlayerId[];
   /**
    * How long ago the current turn (or the round-end pause) began, when the server sent this.
    * Clients add it to their own clock, so clock differences between devices don't matter.
@@ -179,11 +181,12 @@ export interface ClientToServerEvents {
   'room:kick': (p: { playerId: PlayerId }, reply: Reply) => void;
   'room:transferHost': (p: { playerId: PlayerId }, reply: Reply) => void;
   'game:start': (reply: Reply) => void;
-  'game:nextRound': (reply: Reply) => void;
   'game:backToLobby': (reply: Reply) => void;
   /** After a match: deal a new one with the same seats and rules. */
   'game:rematch': (reply: Reply) => void;
   // Anyone seated:
+  /** Between rounds: you're ready. Deals once every connected person is, or when the countdown ends. */
+  'game:nextRound': (reply: Reply) => void;
   'game:action': (action: ClientAction, reply: Reply) => void;
   /** A quick reaction for everyone at the table. Rate limited; never stored in the move log. */
   'room:react': (p: { emoji: Reaction }, reply: Reply) => void;

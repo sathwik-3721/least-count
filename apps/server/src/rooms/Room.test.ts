@@ -406,15 +406,63 @@ describe('playing', () => {
     expect(room.resume(T2)).toBe(guest);
   });
 
-  it('lets the host deal the next round early', () => {
-    const { room, host } = makeRoom();
-    room.join(T2, 'B');
-    room.update(host, { config: { showLimit: 'any', turnTimerSeconds: 0 } });
-    room.start(host);
-    room.act(host, { type: 'SHOW' });
-    expect(room.view(host).game!.phase).toBe('ROUND_END');
-    room.nextRound(host);
-    expect(room.view(host).game!.roundNumber).toBe(2);
+  describe('Ready between rounds', () => {
+    /** Two players and a bot, at the end of round 1. */
+    function roundEnd() {
+      const made = makeRoom();
+      const { room, host } = made;
+      const guest = room.join(T2, 'B');
+      room.addBot(host, 'medium');
+      room.update(host, { config: { showLimit: 'any', turnTimerSeconds: 0 } });
+      room.start(host);
+      expect(() => room.nextRound(guest)).toThrow('still going');
+      room.act(host, { type: 'SHOW' });
+      expect(room.view(host).game!.phase).toBe('ROUND_END');
+      return { ...made, guest, round: () => room.view(host).game!.roundNumber };
+    }
+
+    it('deals once everyone is ready, and starts over the next time', () => {
+      const { room, host, guest, round, events } = roundEnd();
+      room.nextRound(host); // even the host waits for the others
+      expect(round()).toBe(1);
+      expect(room.view(guest).ready).toEqual([host]);
+      const before = events.changes;
+      room.nextRound(host); // a second tap changes nothing
+      expect(events.changes).toBe(before);
+      room.nextRound(guest);
+      expect(round()).toBe(2);
+      expect(room.view(guest).ready).toEqual([]);
+    });
+
+    it('still deals when the countdown ends', () => {
+      const { room, guest, round } = roundEnd();
+      vi.advanceTimersByTime(5_000);
+      room.nextRound(guest); // doesn't restart the countdown
+      vi.advanceTimersByTime(NEXT_ROUND_SECONDS * 1000 - 5_001);
+      expect(round()).toBe(1);
+      vi.advanceTimersByTime(1);
+      expect(round()).toBe(2);
+      expect(room.view(guest).ready).toEqual([]);
+    });
+
+    it.each([
+      ['drops', (room: Room, id: PlayerId) => room.disconnect(id)],
+      ['leaves', (room: Room, id: PlayerId) => room.leave(id)],
+    ])("isn't held up by a player who %s", (_name, go) => {
+      const { room, host, guest, round } = roundEnd();
+      room.nextRound(host);
+      go(room, guest);
+      expect(round()).toBe(2);
+    });
+
+    it('waits for the countdown when nobody is connected', () => {
+      const { room, host, guest, round } = roundEnd();
+      room.disconnect(guest);
+      room.disconnect(host);
+      expect(round()).toBe(1);
+      vi.advanceTimersByTime(NEXT_ROUND_SECONDS * 1000);
+      expect(round()).toBe(2);
+    });
   });
 
   it("doesn't change rules mid-game", () => {

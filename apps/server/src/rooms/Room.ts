@@ -111,6 +111,8 @@ export class Room {
   /** Counts matches dealt in this room, so a client can tell a rematch from the match before it. */
   private matchNumber = 0;
   private gameTimer: unknown = null;
+  /** Who has tapped Ready since the round ended. */
+  private readonly ready = new Set<PlayerId>();
   /** When each player last reacted (only the times inside the burst window are kept). */
   private readonly reactedAt = new Map<PlayerId, number[]>();
 
@@ -159,7 +161,8 @@ export class Room {
       () => this.holdExpired(seat),
       SEAT_HOLD_SECONDS * 1000,
     );
-    this.changed();
+    // They may have been the last one the table was waiting for.
+    if (!this.dealIfReady()) this.changed();
   }
 
   leave(playerId: PlayerId) {
@@ -272,6 +275,7 @@ export class Room {
     this.botRng = seedRng([...getRandomValues(new Uint32Array(4))]);
     this.log = appendLog([], [roundDealtEntry(this.game)]);
     this.status = 'playing';
+    this.ready.clear();
     this.matchNumber++;
     // The first turn starts once the deal animation has played.
     this.turnStartedAt = this.deps.clock.now() + dealAnimationMs(cardsDealt(this.game));
@@ -279,11 +283,13 @@ export class Room {
     this.changed();
   }
 
-  /** Deals the next round now instead of waiting for the countdown. */
+  /** This player is ready for the next round. It deals once everyone is, or after the countdown. */
   nextRound(by: PlayerId) {
-    this.requireHost(by);
+    if (this.seat(by).kind !== 'human') throw new RoomError('That seat is played by a bot');
     if (this.game?.phase !== 'ROUND_END') throw new RoomError('The round is still going');
-    this.dealNextRound();
+    if (this.ready.has(by)) return;
+    this.ready.add(by);
+    if (!this.dealIfReady()) this.changed();
   }
 
   /** After a match: everyone returns to the lobby, where the host can change rules and start again. */
@@ -352,6 +358,7 @@ export class Room {
       game: this.game ? getPlayerView(this.game, playerId) : null,
       matchNumber: this.matchNumber,
       log: logFor(this.log, playerId),
+      ready: [...this.ready],
       // Negative while a deal is still animating: the client's clock starts when it ends.
       turnElapsedMs: this.deps.clock.now() - this.turnStartedAt,
     };
@@ -488,7 +495,7 @@ export class Room {
       const next = connected[0] ?? humans[0];
       if (next) this.hostId = next.id;
     }
-    this.changed();
+    if (!this.dealIfReady()) this.changed();
   }
 
   /** Applies an engine action and logs it. Returns an error message if the engine refused. */
@@ -508,7 +515,22 @@ export class Room {
     return null;
   }
 
+  /** Between rounds, deals once every connected person is ready. Returns whether it dealt. */
+  private dealIfReady(): boolean {
+    const waitingOn = this.connectedHumans();
+    if (
+      this.game?.phase !== 'ROUND_END' ||
+      waitingOn.length === 0 ||
+      !waitingOn.every((id) => this.ready.has(id))
+    ) {
+      return false;
+    }
+    this.dealNextRound();
+    return true;
+  }
+
   private dealNextRound() {
+    this.ready.clear();
     // Bots decide about re-entry before the deal.
     for (let step = this.pendingBotStep(); step; step = this.pendingBotStep()) {
       this.botRng = step.rng;

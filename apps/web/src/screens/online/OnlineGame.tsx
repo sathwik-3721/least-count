@@ -66,7 +66,13 @@ export function OnlineGame({ room, online, prefs, onPrefsChange }: OnlineGamePro
       act={act}
       error={error}
       clearError={() => setError(null)}
-      nextRound={isHost ? () => void online.nextRound() : undefined}
+      nextRound={() => void online.nextRound()}
+      ready={{
+        ids: room.ready,
+        waitingFor: room.seats
+          .filter((s) => s.kind === 'human' && s.connected && !room.ready.includes(s.id))
+          .map((s) => s.name),
+      }}
       notice={online.connection === 'online' ? null : 'Reconnecting…'}
       leaveWarning="A bot will take your seat for the rest of this match."
       onLeave={() => void online.leave()}

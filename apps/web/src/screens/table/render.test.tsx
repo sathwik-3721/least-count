@@ -160,6 +160,10 @@ describe('table rendering', () => {
     const openPile = [{ playerId: null, cards: [second!] }];
     expect(render({ openPile }, { matchMarks: true })).toContain('matches the pile');
     expect(render({ openPile })).not.toContain('matches the pile');
+    expect(render({}, { pending: { type: 'DROP', cardIds: [first!.id] } })).toContain(
+      'brightness-60',
+    );
+    expect(render({})).not.toContain('brightness-60');
     expect(render({ handTotal: 12 })).toContain('7 over');
     expect(render({ handTotal: 5 })).toContain('low enough');
     expect(render({ handTotal: 5, showTied: true })).not.toContain('low enough');

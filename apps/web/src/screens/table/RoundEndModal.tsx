@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { cardLabel, isWild, type PlayerView } from '@least-count/engine';
+import { cardLabel, isWild, type PlayerId, type PlayerView } from '@least-count/engine';
 import { NEXT_ROUND_SECONDS } from '@least-count/protocol';
 import { secondsLeft, useNow } from '../../game/useNow';
 import { badShowText, playerById } from '../../game/view';
@@ -16,14 +16,22 @@ import {
   StarIcon,
 } from '../../ui';
 
+/** Online: who has tapped Ready, and the names of those the deal is waiting for. */
+export interface RoundReady {
+  readonly ids: readonly PlayerId[];
+  readonly waitingFor: readonly string[];
+}
+
 export interface RoundEndModalProps {
   view: PlayerView;
   fourColor: boolean;
   /** When the round ended, for the countdown. */
   endedAt: number;
   countdownRunning: boolean;
-  /** Deals now. Leave out when only someone else (the online host) may do it. */
-  onNextRound?: (() => void) | undefined;
+  /** Solo: deals now. Online: you're ready, and it deals once everyone is. */
+  onNextRound: () => void;
+  /** Online only. Leave out and the button deals straight away. */
+  ready?: RoundReady | undefined;
   onReenter: () => void;
   onSeeResults: () => void;
 }
@@ -35,6 +43,7 @@ export function RoundEndModal({
   endedAt,
   countdownRunning,
   onNextRound,
+  ready,
   onReenter,
   onSeeResults,
 }: RoundEndModalProps) {
@@ -51,9 +60,16 @@ export function RoundEndModal({
   );
   const seconds = secondsLeft(endedAt, NEXT_ROUND_SECONDS, now);
   const left = fractionLeft(endedAt, NEXT_ROUND_SECONDS, now);
-  const countdown = (
-    <p className="numeric flex min-h-12 items-center text-sm text-text-muted">
-      Next round in {seconds}s
+  const youAreReady = ready?.ids.includes(view.you) ?? false;
+  // The seconds stay out of the live region, or they'd be read out every time they change.
+  const waiting = ready && youAreReady && (
+    <p className="numeric flex min-h-12 items-center gap-1 text-sm text-text-muted">
+      <span role="status">
+        {ready.waitingFor.length > 0
+          ? `Waiting for ${new Intl.ListFormat('en').format(ready.waitingFor)}…`
+          : 'Dealing…'}
+      </span>
+      <span>{seconds}s</span>
     </p>
   );
 
@@ -81,23 +97,22 @@ export function RoundEndModal({
           </Button>
         ) : view.canReenter ? (
           <>
-            {onNextRound ? (
+            {waiting || (
               <Button variant="ghost" onClick={onNextRound}>
                 Stay out
               </Button>
-            ) : (
-              countdown
             )}
             <Button variant="primary" onClick={onReenter}>
               Re-enter at {reentryScore}
             </Button>
           </>
-        ) : onNextRound ? (
-          <Button variant="primary" onClick={onNextRound}>
-            Next round{countdownRunning && <span className="numeric"> · {seconds}</span>}
-          </Button>
         ) : (
-          countdown
+          waiting || (
+            <Button variant="primary" onClick={onNextRound}>
+              {ready ? 'Ready' : 'Next round'}
+              {countdownRunning && <span className="numeric"> · {seconds}</span>}
+            </Button>
+          )
         )
       }
     >
@@ -131,7 +146,7 @@ export function RoundEndModal({
                 ease: EASE_OUT,
                 x: { delay: 0.35, duration: 0.35 },
               }}
-              className={`relative flex flex-col gap-2 overflow-hidden rounded-xl border p-2 ${
+              className={`relative flex shrink-0 flex-col gap-2 overflow-hidden rounded-xl border p-2 ${
                 isCaller ? (good ? 'border-valid' : 'border-danger') : 'border-panel-border'
               } bg-panel-raised`}
             >
@@ -149,6 +164,11 @@ export function RoundEndModal({
                 <span className="font-semibold">
                   {p.playerId === view.you ? 'You' : player?.name}
                   {isCaller && <span className="ml-1 text-xs text-primary">(called Show)</span>}
+                  {ready?.ids.includes(p.playerId) && (
+                    <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs text-valid">
+                      <CheckIcon /> Ready
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center gap-2">
                   <span className="text-text-muted">hand {p.handTotal}</span>

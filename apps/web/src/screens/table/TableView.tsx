@@ -49,7 +49,7 @@ import { DealAnimation } from './DealAnimation';
 import { Piles } from './Piles';
 import { PlayerArea } from './PlayerArea';
 import { ReactionBubble, ReactionTray } from './Reactions';
-import { RoundEndModal } from './RoundEndModal';
+import { RoundEndModal, type RoundReady } from './RoundEndModal';
 import { Scoreboard } from './Scoreboard';
 import { Seat } from './Seat';
 import { ShowReveal } from './ShowReveal';
@@ -91,8 +91,10 @@ export interface TableViewProps {
   act: (move: ClientAction) => boolean | Promise<boolean>;
   error: string | null;
   clearError: () => void;
-  /** Deal the next round now. Leave out when you can't (online, not the host). */
-  nextRound?: (() => void) | undefined;
+  /** Solo: deal the next round now. Online: you're ready for it. */
+  nextRound: () => void;
+  /** Online only: who is ready for the next round. */
+  ready?: RoundReady | undefined;
   /** Solo only: what the Medium bot would do in your place, or null when it's not your move. */
   hint?: (() => Action | null) | undefined;
   /** Solo only: finish the match instantly once you're out. */
@@ -196,11 +198,25 @@ export function TableView(props: TableViewProps) {
     : [];
   const spectating = playing && isOut(view);
 
+  // Online: your move, until the server answers. Its cards dim at once, and further moves are
+  // ignored (the ref catches a double tap before the next render).
+  const [pending, setPending] = useState<ClientAction | null>(null);
+  const pendingRef = useRef(false);
+
   const tips = props.tips;
   const tip = yourTurn && tips ? tipFor(view, tips.seen) : null;
   /** Your move. Making one while a tip is up means it has done its job. */
   const act = (move: ClientAction) => {
+    if (pendingRef.current) return false;
     const result = props.act(move);
+    if (typeof result !== 'boolean') {
+      pendingRef.current = true;
+      setPending(move);
+      void result.finally(() => {
+        pendingRef.current = false;
+        setPending(null);
+      });
+    }
     if (tip) void Promise.resolve(result).then((ok) => ok && tips?.onSeen(tip.id));
     return result;
   };
@@ -373,6 +389,13 @@ export function TableView(props: TableViewProps) {
                   ? (card) => void act({ type: 'DRAW', source: 'open', cardId: card.id })
                   : undefined
               }
+              pendingDraw={
+                pending?.type !== 'DRAW'
+                  ? null
+                  : pending.source === 'open'
+                    ? pending.cardId
+                    : 'closed'
+              }
               dropZoneRef={dropZone}
               dropHint={
                 dragLabel && handDrag.drag
@@ -423,6 +446,7 @@ export function TableView(props: TableViewProps) {
           fourColor={fourColor}
           matchMarks={props.matchMarks ?? false}
           newCardId={drawn.cardId}
+          pending={pending}
           selected={liveSelected}
           onToggle={(card) => {
             props.clearError();
@@ -540,6 +564,7 @@ export function TableView(props: TableViewProps) {
             endedAt={props.turnStartedAt}
             countdownRunning={props.countdownRunning}
             onNextRound={props.nextRound}
+            ready={props.ready}
             onReenter={() => void act({ type: 'REENTER' })}
             onSeeResults={() => setShowFinal(true)}
           />

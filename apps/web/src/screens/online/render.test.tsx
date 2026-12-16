@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createMatch, DEFAULT_RULES, getPlayerView } from '@least-count/engine';
+import { applyAction, createMatch, DEFAULT_RULES, getPlayerView } from '@least-count/engine';
 import type { RoomView } from '@least-count/protocol';
 import { DEFAULT_PREFS } from '../../game/storage';
 import { inviteCodeFromLocation } from '../../net/session';
@@ -79,6 +79,7 @@ function lobby(you: string): RoomView {
     game: null,
     matchNumber: 0,
     log: [],
+    ready: [],
     turnElapsedMs: 0,
   };
 }
@@ -199,6 +200,38 @@ describe('online screens', () => {
     expect(html).toContain('Round 1 dealt');
     expect(html).toContain('Bot playing');
     expect(html).toContain('Your hand');
+  });
+
+  it('at round end, everyone can tap Ready and sees who the table waits for', () => {
+    const start = createMatch({
+      players: seats.map(({ id, name }) => ({ id, name })),
+      config: { showLimit: 'any' },
+      seed: 3,
+    });
+    const shown = applyAction(start, { type: 'SHOW', playerId: 'a' });
+    if (!shown.ok) throw new Error(shown.error.message);
+    const render = (you: string, ready: string[]) =>
+      renderToStaticMarkup(
+        <OnlineGame
+          room={{
+            ...playingRoom(),
+            you,
+            seats: seats.map((s) => ({ ...s, connected: true })),
+            game: getPlayerView(shown.state, you),
+            ready,
+          }}
+          online={online}
+          prefs={prefs}
+          onPrefsChange={noop}
+        />,
+      );
+    // Ravi isn't the host, and has the button too. Asha's tick shows on their row.
+    const ravi = render('b', ['a']);
+    expect(ravi).toMatch(/<button[^>]*>Ready/);
+    expect(ravi).toContain('</svg> Ready');
+    const asha = render('a', ['a']);
+    expect(asha).not.toMatch(/<button[^>]*>Ready/);
+    expect(asha).toContain('Waiting for Ravi…');
   });
 
   it("shows reactions over seats, and hides other players' when muted", () => {
