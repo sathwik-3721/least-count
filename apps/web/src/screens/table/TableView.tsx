@@ -21,6 +21,7 @@ import { useGameFeedback } from '../../game/useGameFeedback';
 import { useOrientationLock } from '../../game/useOrientationLock';
 import { secondsLeft as secondsLeftOf, useNow } from '../../game/useNow';
 import {
+  drawnCardId,
   dropLabel,
   hintText,
   isOut,
@@ -68,6 +69,8 @@ export interface TableViewProps {
   view: PlayerView;
   log: readonly LogEntry[];
   fourColor: boolean;
+  /** Tick the cards in your hand that match the pile, on your turn. */
+  matchMarks?: boolean;
   /** The cloth: Classic Felt (default) or VIP Lounge. Cards and controls look the same on both. */
   tableTheme?: TableTheme | undefined;
   /** "Your display": hold the table one way on phones, or follow the device (default). */
@@ -155,6 +158,23 @@ export function TableView(props: TableViewProps) {
       setShuffles((s) => ({ ...s, asked: s.asked + 1 }));
     }
     setPileSeen({ round: view.roundNumber, closed: view.closedCount });
+  }
+  // The card you drew last, marked in your hand until your next drop (or the next round).
+  const [drawn, setDrawn] = useState({
+    round: view.roundNumber,
+    hand: view.hand,
+    cardId: null as string | null,
+  });
+  if (
+    drawn.round !== view.roundNumber ||
+    drawn.hand.length !== view.hand.length ||
+    drawnCardId(drawn.hand, view.hand) !== null
+  ) {
+    setDrawn({
+      round: view.roundNumber,
+      hand: view.hand,
+      cardId: drawn.round === view.roundNumber ? drawnCardId(drawn.hand, view.hand) : null,
+    });
   }
   const finishShuffle = useCallback(() => setShuffles((s) => ({ ...s, shown: s.asked })), []);
 
@@ -367,6 +387,8 @@ export function TableView(props: TableViewProps) {
         <PlayerArea
           view={view}
           fourColor={fourColor}
+          matchMarks={props.matchMarks ?? false}
+          newCardId={drawn.cardId}
           selected={liveSelected}
           onToggle={(card) => {
             props.clearError();

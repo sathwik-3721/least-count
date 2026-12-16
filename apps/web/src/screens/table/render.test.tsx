@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { chooseBotAction, DEFAULT_RULES, getPlayerView, seedRng } from '@least-count/engine';
+import {
+  chooseBotAction,
+  DEFAULT_RULES,
+  getPlayerView,
+  seedRng,
+  type PlayerView,
+} from '@least-count/engine';
 import {
   applySoloAction,
   HUMAN_ID,
@@ -14,7 +20,7 @@ import { DEFAULT_PREFS } from '../../game/storage';
 import { opponentsInSeatOrder, sortHand } from '../../game/view';
 import { MatchEnd } from '../MatchEnd';
 import { Piles } from './Piles';
-import { PlayerArea } from './PlayerArea';
+import { PlayerArea, type PlayerAreaProps } from './PlayerArea';
 import { RoundEndModal } from './RoundEndModal';
 import { Scoreboard } from './Scoreboard';
 import { Seat } from './Seat';
@@ -128,6 +134,36 @@ describe('table rendering', () => {
       expect.arrayContaining(['AWAITING_ACTION', 'AWAITING_DRAW', 'ROUND_END']),
     );
   }, 60_000);
+
+  it('marks drawn and matching cards, and says why Show is off', () => {
+    const game = startSoloGame({ name: 'Asha', bots: ['easy'], config: DEFAULT_RULES }, 5, 0);
+    const base = getPlayerView(game.state, HUMAN_ID);
+    const [first, second] = base.hand;
+    const render = (patch: Partial<PlayerView>, props: Partial<PlayerAreaProps> = {}) =>
+      renderToStaticMarkup(
+        <PlayerArea
+          view={{ ...base, ...patch }}
+          fourColor={false}
+          selected={[]}
+          onToggle={noop}
+          onDrop={noop}
+          onShow={noop}
+          secondsLeft={null}
+          spectating={false}
+          error={null}
+          {...props}
+        />,
+      );
+    expect(render({}, { newCardId: first!.id })).toContain('just drawn');
+    // An open pile showing a copy of a card in hand.
+    const openPile = [{ playerId: null, cards: [second!] }];
+    expect(render({ openPile }, { matchMarks: true })).toContain('matches the pile');
+    expect(render({ openPile })).not.toContain('matches the pile');
+    expect(render({ handTotal: 12 })).toContain('7 over');
+    expect(render({ handTotal: 5 })).toContain('low enough');
+    expect(render({ handTotal: 5, showTied: true })).not.toContain('low enough');
+    expect(render({}, { spectating: true })).toContain('Watching the rest of the match');
+  });
 
   it('renders the home and setup screens', () => {
     expect(renderToStaticMarkup(<Home onPlaySolo={noop} onPlayOnline={noop} />)).toContain(
